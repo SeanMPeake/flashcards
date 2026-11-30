@@ -502,6 +502,31 @@ h2 {
     width: min(100%, 460px);
 }
 
+/* Progress: recent study sessions */
+.progress-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.progress-table th,
+.progress-table td {
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+}
+
+.progress-table th {
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.progress-table .number {
+    text-align: right;
+}
+
 .auth-panel h2 {
     margin-bottom: 20px;
 }

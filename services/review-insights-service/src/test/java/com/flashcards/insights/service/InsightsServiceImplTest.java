@@ -32,8 +32,8 @@ class InsightsServiceImplTest {
     @InjectMocks
     private InsightsServiceImpl insightsService;
 
-    private record Totals(String getSessionId, Long getDeckId, Instant getStartedAt, Instant getEndedAt,
-                          Long getCardsReviewed, Long getCardsFlagged) implements SessionTotals {
+    private record Totals(String getSessionId, Long getDeckId, String getDeckName, Instant getStartedAt,
+                          Instant getEndedAt, Long getCardsReviewed, Long getCardsFlagged) implements SessionTotals {
     }
 
     @Test
@@ -52,11 +52,11 @@ class InsightsServiceImplTest {
         Instant start = Instant.parse("2026-11-30T15:00:00Z");
         Instant end = Instant.parse("2026-11-30T15:10:00Z");
         given(repository.findSessionTotals(eq(1L), any()))
-                .willReturn(List.of(new Totals("session-1", 3L, start, end, 10L, 3L)));
+                .willReturn(List.of(new Totals("session-1", 3L, "SQL Basics", start, end, 10L, 3L)));
 
         List<SessionSummary> sessions = insightsService.recentSessions(1L);
 
-        assertEquals(List.of(new SessionSummary("session-1", 3L, start, end, 10L, 3L, 0.3)), sessions);
+        assertEquals(List.of(new SessionSummary("session-1", 3L, "SQL Basics", start, end, 10L, 3L, 0.3)), sessions);
     }
 
     @Test

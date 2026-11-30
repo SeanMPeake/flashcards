@@ -16,6 +16,10 @@ import java.time.Instant;
 //   a session's totals are the sum of its batches.
 // - cardsReviewed / cardsFlagged: counts for this batch only.
 // - occurredAt: when the batch was saved, in UTC.
+// - deckName (added later): the deck's name when the batch was saved. Carrying it
+//   here (event-carried state transfer) means consumers never have to ask the deck
+//   service for it; a deck renamed later keeps its old name on past sessions. Events
+//   published before this field existed have no deckName, so consumers must accept null.
 public record StudyProgressSaved(
         String eventId,
         long userId,
@@ -23,5 +27,6 @@ public record StudyProgressSaved(
         String sessionId,
         int cardsReviewed,
         int cardsFlagged,
-        Instant occurredAt) {
+        Instant occurredAt,
+        String deckName) {
 }

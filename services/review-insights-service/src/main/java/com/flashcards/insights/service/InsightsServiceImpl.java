@@ -35,6 +35,7 @@ public class InsightsServiceImpl implements InsightsService {
         return new SessionSummary(
                 totals.getSessionId(),
                 totals.getDeckId(),
+                totals.getDeckName(),
                 totals.getStartedAt(),
                 totals.getEndedAt(),
                 reviewed,

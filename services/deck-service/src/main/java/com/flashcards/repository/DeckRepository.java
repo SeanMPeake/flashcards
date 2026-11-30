@@ -35,6 +35,11 @@ public interface DeckRepository extends JpaRepository<Deck, Long> {
 
     boolean existsByIdAndOwnerUserId(Long id, Long ownerUserId);
 
+    // A deck's name, only if it belongs to this user (empty otherwise, like the lookups
+    // above). Study saves use it as their ownership check and to put the name in the event.
+    @Query("SELECT d.name FROM Deck d WHERE d.id = :id AND d.ownerUserId = :ownerUserId")
+    Optional<String> findNameByIdAndOwnerUserId(@Param("id") Long id, @Param("ownerUserId") Long ownerUserId);
+
     // Whether this user has any decks at all (used by the dev-only sample seed).
     boolean existsByOwnerUserId(Long ownerUserId);
 }

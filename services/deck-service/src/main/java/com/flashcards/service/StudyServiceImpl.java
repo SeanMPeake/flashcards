@@ -49,16 +49,17 @@ public class StudyServiceImpl implements StudyService {
     // The eventId is the user id plus the browser's batchId: if the browser re-sends a
     // batch, the event is stored again with the same id, and consumers skip the repeat.
     // Including the user id means one user's batch ids can never collide with another's.
+    // The event also carries the deck's current name, so consumers don't need to ask
+    // the deck service for it.
     @Override
     @Transactional
     public void savePriorities(Long userId, Long deckId, SavePrioritiesRequest request) {
         if (request.getCardsFlagged() > request.getCardsReviewed()) {
             throw new IllegalArgumentException("cardsFlagged cannot exceed cardsReviewed");
         }
-        if (!deckRepository.existsByIdAndOwnerUserId(deckId, userId)) {
-            // Another user's deck is reported as not found (404), so its existence is never revealed.
-            throw new DeckNotFoundException(deckId);
-        }
+        // Another user's deck is reported as not found (404), so its existence is never revealed.
+        String deckName = deckRepository.findNameByIdAndOwnerUserId(deckId, userId)
+                .orElseThrow(() -> new DeckNotFoundException(deckId));
 
         Instant now = Instant.now();
         for (SavePrioritiesRequest.PriorityUpdate update : request.getPriorities()) {
@@ -72,7 +73,8 @@ public class StudyServiceImpl implements StudyService {
                 request.getSessionId().toString(),
                 request.getCardsReviewed(),
                 request.getCardsFlagged(),
-                now);
+                now,
+                deckName);
         outboxRepository.save(new OutboxEvent(event.eventId(), jsonMapper.writeValueAsString(event)));
     }
 }

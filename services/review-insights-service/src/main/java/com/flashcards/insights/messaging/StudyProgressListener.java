@@ -105,8 +105,9 @@ public class StudyProgressListener {
     private void storeWithRetry(StudyProgressSaved event) {
         for (int attempt = 0; ; attempt++) {
             try {
+                // deckName may be null (events from before the publisher added it).
                 int stored = repository.insertIfNew(event.eventId(), event.userId(), event.deckId(),
-                        event.sessionId(), event.cardsReviewed(), event.cardsFlagged(),
+                        event.deckName(), event.sessionId(), event.cardsReviewed(), event.cardsFlagged(),
                         event.occurredAt(), Instant.now());
                 if (stored == 0) {
                     logger.info("Skipped duplicate study event {}", event.eventId());

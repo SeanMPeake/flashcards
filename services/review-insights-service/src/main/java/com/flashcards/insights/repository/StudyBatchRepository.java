@@ -15,12 +15,16 @@ public interface StudyBatchRepository extends JpaRepository<StudyBatch, Long> {
 
     // One user's study sessions, most recent first: each session's batches added up
     // by the database (one row per session, not per batch). The Pageable sets how
-    // many sessions to return. Sessions that ended at the same moment are ordered by
+    // many sessions to return. A session's batches normally all carry the same deck
+    // name, which MAX returns. Known limit: if the deck is renamed in another tab
+    // mid-session, MAX returns the alphabetically last name, not necessarily the newest
+    // (taking the newest needs a more complex query; accepted as rare). Sessions that ended at the same moment are ordered by
     // session id, so the order (and which sessions fall within the limit) never changes
     // between requests.
     @Query("""
         SELECT b.sessionId AS sessionId,
                b.deckId AS deckId,
+               MAX(b.deckName) AS deckName,
                MIN(b.occurredAt) AS startedAt,
                MAX(b.occurredAt) AS endedAt,
                SUM(b.cardsReviewed) AS cardsReviewed,
@@ -47,14 +51,15 @@ public interface StudyBatchRepository extends JpaRepository<StudyBatch, Long> {
     @Transactional
     @Query(value = """
         INSERT INTO insights.study_batches
-            (event_id, user_id, deck_id, session_id, cards_reviewed, cards_flagged, occurred_at, received_at)
+            (event_id, user_id, deck_id, deck_name, session_id, cards_reviewed, cards_flagged, occurred_at, received_at)
         VALUES
-            (:eventId, :userId, :deckId, :sessionId, :cardsReviewed, :cardsFlagged, :occurredAt, :receivedAt)
+            (:eventId, :userId, :deckId, :deckName, :sessionId, :cardsReviewed, :cardsFlagged, :occurredAt, :receivedAt)
         ON CONFLICT (event_id) DO NOTHING
         """, nativeQuery = true)
     int insertIfNew(@Param("eventId") String eventId,
                     @Param("userId") long userId,
                     @Param("deckId") long deckId,
+                    @Param("deckName") String deckName,
                     @Param("sessionId") String sessionId,
                     @Param("cardsReviewed") int cardsReviewed,
                     @Param("cardsFlagged") int cardsFlagged,

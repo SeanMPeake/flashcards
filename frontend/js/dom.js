@@ -5,6 +5,7 @@
 export const sessionBarEl = document.getElementById("session-bar");
 export const sessionUsernameEl = document.getElementById("session-username");
 export const homeButtonEl = document.getElementById("home-button");
+export const progressButtonEl = document.getElementById("progress-button");
 export const logoutButtonEl = document.getElementById("logout-button");
 
 // Login / signup
@@ -80,3 +81,10 @@ export const editCardFrontEl = document.getElementById("edit-card-front");
 export const editCardBackEl = document.getElementById("edit-card-back");
 export const saveCardButtonEl = document.getElementById("save-card-button");
 export const deleteCardButtonEl = document.getElementById("delete-card-button");
+
+// Progress
+export const progressViewEl = document.getElementById("progress-view");
+export const progressBackButtonEl = document.getElementById("progress-back-button");
+export const progressTableEl = document.getElementById("progress-table");
+export const progressTableBodyEl = document.getElementById("progress-table-body");
+export const progressStatusEl = document.getElementById("progress-status");

@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -43,6 +44,7 @@ class StudyServiceImplTest {
     private static final Long USER = 1L;
     private static final Long OTHER_USER = 2L;
     private static final Long DECK = 1L;
+    private static final String DECK_NAME = "Java Basics";
     private static final UUID BATCH = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID SESSION = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
@@ -72,7 +74,7 @@ class StudyServiceImplTest {
     @Test
     @DisplayName("Saves each priority through the deck-scoped, raise-only update")
     void raisesEachPriorityWithinTheDeck() {
-        given(deckRepository.existsByIdAndOwnerUserId(DECK, USER)).willReturn(true);
+        given(deckRepository.findNameByIdAndOwnerUserId(DECK, USER)).willReturn(Optional.of(DECK_NAME));
 
         studyService.savePriorities(USER, DECK, request(2, 0, new PriorityUpdate(1L, 13), new PriorityUpdate(2L, 8)));
 
@@ -83,7 +85,7 @@ class StudyServiceImplTest {
     @Test
     @DisplayName("A card listed twice is offered both values; the raise-only update keeps the higher")
     void duplicateCardOffersBothValues() {
-        given(deckRepository.existsByIdAndOwnerUserId(DECK, USER)).willReturn(true);
+        given(deckRepository.findNameByIdAndOwnerUserId(DECK, USER)).willReturn(Optional.of(DECK_NAME));
 
         studyService.savePriorities(USER, DECK, request(2, 0, new PriorityUpdate(4L, 40), new PriorityUpdate(4L, 17)));
 
@@ -94,7 +96,7 @@ class StudyServiceImplTest {
     @Test
     @DisplayName("Stores a StudyProgressSaved event describing the batch in the outbox")
     void storesEventInOutbox() {
-        given(deckRepository.existsByIdAndOwnerUserId(DECK, USER)).willReturn(true);
+        given(deckRepository.findNameByIdAndOwnerUserId(DECK, USER)).willReturn(Optional.of(DECK_NAME));
 
         studyService.savePriorities(USER, DECK, request(5, 2, new PriorityUpdate(1L, 13)));
 
@@ -112,12 +114,13 @@ class StudyServiceImplTest {
         assertEquals(5, event.cardsReviewed());
         assertEquals(2, event.cardsFlagged());
         assertNotNull(event.occurredAt());
+        assertEquals(DECK_NAME, event.deckName());          // carried, so consumers needn't ask for it
     }
 
     @Test
     @DisplayName("Another user's deck is not found: nothing saved, no event")
     void rejectsAnotherUsersDeck() {
-        given(deckRepository.existsByIdAndOwnerUserId(DECK, OTHER_USER)).willReturn(false);
+        given(deckRepository.findNameByIdAndOwnerUserId(DECK, OTHER_USER)).willReturn(Optional.empty());
 
         assertThrows(DeckNotFoundException.class,
                 () -> studyService.savePriorities(OTHER_USER, DECK, request(1, 0, new PriorityUpdate(1L, 99))));
