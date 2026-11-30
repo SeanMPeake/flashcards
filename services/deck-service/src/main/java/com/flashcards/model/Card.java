@@ -20,10 +20,11 @@ public class Card {
     @JsonBackReference
     private Deck deck;
 
-    @Column(name = "front_text", nullable = false)
+    // Length limit shared with the requests and the deck generator (see TextLimits).
+    @Column(name = "front_text", nullable = false, length = TextLimits.MAX_TEXT_LENGTH)
     private String frontText;
 
-    @Column(name = "back_text", nullable = false)
+    @Column(name = "back_text", nullable = false, length = TextLimits.MAX_TEXT_LENGTH)
     private String backText;
 
     @Column(nullable = false)

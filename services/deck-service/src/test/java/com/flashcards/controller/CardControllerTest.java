@@ -131,6 +131,20 @@ class CardControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/decks/{deckId}/cards returns 400 with a clear message when text is over the 255 limit")
+    void createCardReturnsBadRequestWhenTextIsTooLong() throws Exception {
+        String tooLong = "x".repeat(256);
+
+        mockMvc.perform(post("/api/decks/1/cards")
+                        .requestAttr(JwtAuthFilter.AUTHENTICATED_USER, USER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"frontText\":\"Q\",\"backText\":\"" + tooLong + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("backText size must be between 0 and 255"));
+    }
+
+    @Test
     @DisplayName("DELETE /api/decks/{deckId}/cards/{cardId} returns 404 when deck is not found")
     void deleteCardReturnsNotFoundWhenDeckMissing() throws Exception {
         willThrow(new DeckNotFoundException(999L)).given(cardService).deleteCard(1L, 999L, 1L);
