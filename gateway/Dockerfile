@@ -7,6 +7,6 @@ FROM nginx:1.27
 # The frontend nginx serves
 COPY frontend/ /usr/share/nginx/html/
 
-# nginx fills in ${PORT}, ${USER_SERVICE_HOST} and ${DECK_SERVICE_HOST} from the
-# environment at startup (the official image does this for /etc/nginx/templates/*)
+# nginx fills in ${PORT}, ${DNS_RESOLVER}, ${USER_SERVICE_HOST}, ${DECK_SERVICE_HOST}
+# and ${INSIGHTS_SERVICE_HOST} from the environment at startup (the official image does this for /etc/nginx/templates/*)
 COPY gateway/default.conf.template /etc/nginx/templates/default.conf.template

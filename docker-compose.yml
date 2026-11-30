@@ -1,6 +1,7 @@
-# Shared login-token secret (HS256): the user service signs tokens with it and the
-# deck service verifies them with it, so both must use the same value. Defined once
-# here (a YAML anchor) and referenced below with *jwt-secret. Local development only.
+# Shared login-token secret (HS256): the user service signs tokens with it, and every
+# service that checks tokens (deck, Review Insights) verifies them with it, so all must
+# use the same value. Defined once here (a YAML anchor) and referenced below with
+# *jwt-secret. Local development only.
 x-jwt-secret: &jwt-secret local-dev-only-jwt-secret-change-in-production
 
 services:
@@ -57,7 +58,8 @@ services:
       interval: 5s
       retries: 20
 
-  # Consumes study events from its own queue and stores per-session progress.
+  # Consumes study events from its own queue and stores per-session progress;
+  # serves it at /api/insights/ through the gateway.
   review-insights-service:
     build:
       context: .
@@ -67,6 +69,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flashcards?currentSchema=insights
       SPRING_DATASOURCE_USERNAME: insights_svc
       SPRING_DATASOURCE_PASSWORD: insights_svc
+      JWT_SECRET: *jwt-secret
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: flashcards
       SPRING_RABBITMQ_PASSWORD: flashcards
@@ -97,17 +100,18 @@ services:
     environment:
       # Filled into gateway/default.conf.template when nginx starts
       PORT: 80
+      DNS_RESOLVER: 127.0.0.11   # Docker's built-in DNS, which knows each service's address
       USER_SERVICE_HOST: user-service:8080
       DECK_SERVICE_HOST: deck-service:8080
+      INSIGHTS_SERVICE_HOST: review-insights-service:8080
     ports:
       - "8080:80"   # the only port exposed to your machine
     volumes:
       # Local convenience only: serve the frontend straight from your files, so an
       # edit shows up on browser refresh without rebuilding the image.
       - ./frontend:/usr/share/nginx/html:ro
-    depends_on:
-      - deck-service
-      - user-service
+    # No depends_on: the gateway looks services up per request, so it starts and
+    # serves the frontend whether or not any one service is up.
 
 volumes:
   pgdata:
