@@ -37,6 +37,8 @@ Open [http://localhost:8080](http://localhost:8080).
 
 This starts six containers: PostgreSQL, RabbitMQ, the deck service, the user service, the Review Insights service, and an nginx gateway. The gateway serves the frontend, forwards `/api/users/` requests to the user service, `/api/insights/` requests to the Review Insights service, and all other `/api/` requests to the deck service; it is the only port exposed to the network. The RabbitMQ management dashboard is at [http://localhost:15672](http://localhost:15672) (login `flashcards` / `flashcards`), reachable from this machine only. The database starts empty: `db/init.sql` creates each service's schema and login, and the deck service seeds sample decks on first run.
 
+**Optional, for the AI deck generator:** copy `.env.example` to `.env` (which git ignores) and set `GEMINI_API_KEY` to a key from Google AI Studio. Without it the app runs normally and only deck generation is unavailable.
+
 To stop: `Ctrl+C`, or `docker compose down`. To also wipe the database and RabbitMQ's queues: `docker compose down -v`.
 
 After pulling changes that alter a table (for example a new required column), run `docker compose down -v` once before starting again: tables are created and updated automatically at startup, but a required column cannot be added to rows that already exist.
