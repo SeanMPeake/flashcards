@@ -169,6 +169,18 @@ class DeckControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/decks returns 400 with a clear message when the name is over the 255 limit")
+    void createDeckReturnsBadRequestWhenNameIsTooLong() throws Exception {
+        mockMvc.perform(post("/api/decks")
+                        .requestAttr(JwtAuthFilter.AUTHENTICATED_USER, USER)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + "x".repeat(256) + "\",\"description\":\"Some description\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("name size must be between 0 and 255"));
+    }
+
+    @Test
     @DisplayName("PUT /api/decks/{id} returns 400 when name is blank")
     void updateDeckReturnsBadRequestWhenNameIsBlank() throws Exception {
         mockMvc.perform(put("/api/decks/1")

@@ -144,9 +144,10 @@
                 </div>
 
                 <label class="edit-label" for="create-deck-name-input">Deck Name</label>
-                <input id="create-deck-name-input" type="text" class="edit-input" placeholder="e.g. Java Basics" />
+                <!-- maxlength="255" on every deck and card field matches the server's limit (TextLimits in the deck service) -->
+                <input id="create-deck-name-input" type="text" class="edit-input" placeholder="e.g. Java Basics" maxlength="255" />
                 <label class="edit-label" for="create-deck-description-input">Description (optional)</label>
-                <input id="create-deck-description-input" type="text" class="edit-input" placeholder="What is this deck about?" />
+                <input id="create-deck-description-input" type="text" class="edit-input" placeholder="What is this deck about?" maxlength="255" />
                 <div class="form-actions create-deck-actions">
                     <button id="create-deck-submit-button" type="button" class="primary-button">Create Deck</button>
                 </div>
@@ -159,8 +160,8 @@
                 <div class="panel-header">
                     <div class="deck-edit-fields">
                         <p class="eyebrow">Edit Deck</p>
-                        <input id="edit-deck-name-input" type="text" class="edit-input edit-heading-input" />
-                        <input id="edit-deck-description-input" type="text" class="edit-input" placeholder="Description (optional)" />
+                        <input id="edit-deck-name-input" type="text" class="edit-input edit-heading-input" maxlength="255" />
+                        <input id="edit-deck-description-input" type="text" class="edit-input" placeholder="Description (optional)" maxlength="255" />
                     </div>
                     <div class="edit-header-actions">
                         <button id="save-deck-button" type="button" class="primary-button">Save Deck</button>
@@ -185,9 +186,9 @@
 
                         <div id="card-editor-form" class="card-editor-form hidden">
                             <label class="edit-label" for="edit-card-front">Question</label>
-                            <textarea id="edit-card-front" class="edit-textarea"></textarea>
+                            <textarea id="edit-card-front" class="edit-textarea" maxlength="255"></textarea>
                             <label class="edit-label" for="edit-card-back">Answer</label>
-                            <textarea id="edit-card-back" class="edit-textarea"></textarea>
+                            <textarea id="edit-card-back" class="edit-textarea" maxlength="255"></textarea>
                             <div class="card-editor-actions">
                                 <button id="save-card-button" type="button" class="primary-button">Save Card</button>
                                 <button id="delete-card-button" type="button" class="danger-button">Delete Card</button>

@@ -23,9 +23,11 @@ public class Deck {
     @Column(name = "owner_user_id", nullable = false)
     private Long ownerUserId;
 
-    @Column(nullable = false)
+    // Length limit shared with the requests and the deck generator (see TextLimits).
+    @Column(nullable = false, length = TextLimits.MAX_TEXT_LENGTH)
     private String name;
 
+    @Column(length = TextLimits.MAX_TEXT_LENGTH)
     private String description;
 
     @Column(name = "created_at", nullable = false)

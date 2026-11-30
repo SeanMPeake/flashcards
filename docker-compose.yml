@@ -33,6 +33,9 @@ services:
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: flashcards
       SPRING_RABBITMQ_PASSWORD: flashcards
+      # Key for the AI deck generator, read from the git-ignored .env file (see
+      # .env.example). Empty if not set: the app runs, only generation is unavailable.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy   # wait until Postgres accepts connections

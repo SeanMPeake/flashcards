@@ -1,13 +1,17 @@
 package com.flashcards.dto.request;
 
+import com.flashcards.model.TextLimits;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 public class UpdateCardRequest {
 
     @NotBlank
+    @Size(max = TextLimits.MAX_TEXT_LENGTH)
     private String frontText;
 
     @NotBlank
+    @Size(max = TextLimits.MAX_TEXT_LENGTH)
     private String backText;
 
     public UpdateCardRequest() {
