@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.never;
@@ -37,7 +38,7 @@ class StudyProgressListenerTest {
 
     private static final String EVENT = """
         {"eventId":"1:batch-1","userId":1,"deckId":2,"sessionId":"session-1",
-         "cardsReviewed":5,"cardsFlagged":2,"occurredAt":"2026-11-30T15:00:00Z"}
+         "cardsReviewed":5,"cardsFlagged":2,"occurredAt":"2026-11-30T15:00:00Z","deckName":"Java Basics"}
         """;
 
     @Mock
@@ -58,7 +59,7 @@ class StudyProgressListenerTest {
     }
 
     private void storeReturns(int rows) {
-        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any()))
+        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any()))
                 .willReturn(rows);
     }
 
@@ -69,8 +70,19 @@ class StudyProgressListenerTest {
 
         listener.onMessage(message(EVENT));
 
-        then(repository).should().insertIfNew(eq("1:batch-1"), eq(1L), eq(2L), eq("session-1"), eq(5), eq(2),
-                eq(Instant.parse("2026-11-30T15:00:00Z")), any(Instant.class));
+        then(repository).should().insertIfNew(eq("1:batch-1"), eq(1L), eq(2L), eq("Java Basics"), eq("session-1"),
+                eq(5), eq(2), eq(Instant.parse("2026-11-30T15:00:00Z")), any(Instant.class));
+    }
+
+    @Test
+    @DisplayName("An event from before deckName was added is still stored, with no name")
+    void storesEventWithoutDeckName() {
+        storeReturns(1);
+
+        listener.onMessage(message(EVENT.replace(",\"deckName\":\"Java Basics\"", "")));
+
+        then(repository).should().insertIfNew(eq("1:batch-1"), eq(1L), eq(2L), isNull(), eq("session-1"),
+                eq(5), eq(2), any(), any());
     }
 
     @Test
@@ -88,7 +100,7 @@ class StudyProgressListenerTest {
 
         listener.onMessage(message(EVENT.replace("\"cardsFlagged\":2,", "\"cardsFlagged\":2,\"addedLater\":\"x\",")));
 
-        then(repository).should().insertIfNew(eq("1:batch-1"), anyLong(), anyLong(), anyString(), anyInt(), anyInt(),
+        then(repository).should().insertIfNew(eq("1:batch-1"), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(),
                 any(), any());
     }
 
@@ -97,7 +109,7 @@ class StudyProgressListenerTest {
     void rejectsUnreadableMessage() {
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message("not json")));
 
-        then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), anyInt(), anyInt(), any(), any());
+        then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), any(), anyInt(), anyInt(), any(), any());
     }
 
     @Test
@@ -107,13 +119,13 @@ class StudyProgressListenerTest {
 
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(noEventId)));
 
-        then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), anyInt(), anyInt(), any(), any());
+        then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), any(), anyInt(), anyInt(), any(), any());
     }
 
     @Test
     @DisplayName("A database failure is retried, and the event is stored once the database is back")
     void retriesWhileDatabaseIsDown() {
-        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any()))
+        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any()))
                 .willThrow(new CannotCreateTransactionException("database unreachable"))
                 .willThrow(new DataAccessResourceFailureException("database unreachable"))
                 .willReturn(1);
@@ -121,32 +133,32 @@ class StudyProgressListenerTest {
         assertDoesNotThrow(() -> listener.onMessage(message(EVENT)));
 
         then(repository).should(times(3))
-                .insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any());
+                .insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any());
     }
 
     @Test
     @DisplayName("If the database stays down, the event goes back on the queue for another round, not to the dead-letter queue")
     void requeuesWhenDatabaseStaysDown() {
-        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any()))
+        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any()))
                 .willThrow(new DataAccessResourceFailureException("database unreachable"));
 
         assertThrows(ImmediateRequeueAmqpException.class, () -> listener.onMessage(message(EVENT)));
 
         // The first attempt plus three retries.
         then(repository).should(times(4))
-                .insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any());
+                .insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any());
     }
 
     @Test
     @DisplayName("An event the database refuses goes straight to the dead-letter queue, with no retries")
     void deadLettersEventRefusedByDatabase() {
-        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any()))
+        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any()))
                 .willThrow(new DataIntegrityViolationException("value too long for type character varying(255)"));
 
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(EVENT)));
 
         then(repository).should(times(1))
-                .insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any());
+                .insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any());
     }
 
     @Test
@@ -156,6 +168,6 @@ class StudyProgressListenerTest {
 
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(impossible)));
 
-        then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), anyInt(), anyInt(), any(), any());
+        then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), any(), anyInt(), anyInt(), any(), any());
     }
 }

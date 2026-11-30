@@ -40,7 +40,7 @@ class InsightsControllerTest {
         // Only user 7's sessions exist in the mock, so the response proves the
         // controller asked for the logged-in user's id.
         given(insightsService.recentSessions(7L)).willReturn(List.of(new SessionSummary(
-                "session-1", 3L, Instant.parse("2026-11-30T15:00:00Z"), Instant.parse("2026-11-30T15:10:00Z"),
+                "session-1", 3L, "SQL Basics", Instant.parse("2026-11-30T15:00:00Z"), Instant.parse("2026-11-30T15:10:00Z"),
                 10L, 3L, 0.3)));
 
         mockMvc.perform(get("/api/insights/sessions")
@@ -48,6 +48,7 @@ class InsightsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].sessionId").value("session-1"))
                 .andExpect(jsonPath("$[0].deckId").value(3))
+                .andExpect(jsonPath("$[0].deckName").value("SQL Basics"))
                 .andExpect(jsonPath("$[0].startedAt").value("2026-11-30T15:00:00Z"))
                 .andExpect(jsonPath("$[0].cardsReviewed").value(10))
                 .andExpect(jsonPath("$[0].cardsFlagged").value(3))

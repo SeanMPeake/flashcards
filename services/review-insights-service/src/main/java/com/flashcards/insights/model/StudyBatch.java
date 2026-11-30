@@ -29,6 +29,11 @@ public class StudyBatch {
     @Column(name = "deck_id", nullable = false)
     private Long deckId;
 
+    // The deck's name when the batch was saved, carried in the event. Nullable: events
+    // from before the publisher added the name have none.
+    @Column(name = "deck_name")
+    private String deckName;
+
     @Column(name = "session_id", nullable = false)
     private String sessionId;
 
@@ -62,6 +67,10 @@ public class StudyBatch {
 
     public Long getDeckId() {
         return deckId;
+    }
+
+    public String getDeckName() {
+        return deckName;
     }
 
     public String getSessionId() {

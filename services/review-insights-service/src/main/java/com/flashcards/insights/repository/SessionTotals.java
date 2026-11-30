@@ -11,6 +11,9 @@ public interface SessionTotals {
 
     Long getDeckId();
 
+    // The deck's name at the time, carried in the events; null for older events.
+    String getDeckName();
+
     // The first and last batch of the session.
     Instant getStartedAt();
 
