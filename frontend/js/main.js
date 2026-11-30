@@ -5,6 +5,8 @@ import { stopSaving } from "./studySaver.js";
 import {
     sessionUsernameEl,
     homeButtonEl,
+    progressButtonEl,
+    progressBackButtonEl,
     logoutButtonEl,
     studyModeButtonEl,
     editModeButtonEl,
@@ -46,6 +48,7 @@ import {
     loadEditDeckSummaries,
     onDeckSelected
 } from "./edit.js";
+import { loadProgress } from "./insights.js";
 
 // — Login session —
 
@@ -70,6 +73,18 @@ initLoginView(showHome);
 homeButtonEl.addEventListener("click", () => {
     leaveStudy();
     showHome();
+});
+
+// Progress, like Home, can be pressed mid-study, so it starts saving outstanding
+// progress the same way before switching screens.
+progressButtonEl.addEventListener("click", async () => {
+    leaveStudy();
+    showView("progress");
+    await loadProgress();
+});
+
+progressBackButtonEl.addEventListener("click", () => {
+    showView("welcome");
 });
 
 // Log out waits for one save attempt (at most a few seconds) while the login token

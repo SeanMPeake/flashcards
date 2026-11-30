@@ -153,6 +153,15 @@ export async function deleteCard(deckId, cardId) {
     }
 }
 
+// Loads the logged-in user's recent study sessions from the Review Insights service.
+export async function fetchRecentSessions() {
+    const response = await apiFetch("/api/insights/sessions");
+    if (!response.ok) {
+        throw new Error("Unable to load study sessions.");
+    }
+    return response.json();
+}
+
 // How long one save may take before it is treated as failed (and retried later).
 const SAVE_TIMEOUT_MS = 5000;
 

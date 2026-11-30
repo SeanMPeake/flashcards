@@ -10,6 +10,7 @@ A web-based study tool for organizing flashcards into decks and reviewing them t
 - Mark a card for earlier re-review during a session
 - Navigate backward and forward through previously viewed cards without affecting the scheduler
 - Session coverage display tracks unique cards seen per session
+- Progress page lists recent study sessions per deck: cards reviewed, cards flagged for review, and the flag rate
 - Data persists across sessions via PostgreSQL
 
 ## Tech Stack
@@ -91,7 +92,7 @@ New priorities are saved to the deck service in batches (every 5 cards and when 
 
 ## Study Events
 
-Each saved batch also produces a `StudyProgressSaved` event (cards reviewed and flagged, grouped by study session), published to the RabbitMQ fanout exchange `study.events`. Each consuming service binds its own queue to it.
+Each saved batch also produces a `StudyProgressSaved` event (cards reviewed and flagged, grouped by study session, plus the deck's name at the time so consumers never need to ask the deck service), published to the RabbitMQ fanout exchange `study.events`. Each consuming service binds its own queue to it.
 
 The event is written to an outbox table in the same database transaction as the priorities, and a background relay sends waiting events to RabbitMQ every two seconds, deleting each once the broker confirms it. If RabbitMQ is down, saving and studying are unaffected: events wait in the outbox and are sent when it is back. Delivery is at-least-once, so consumers skip events whose `eventId` they have already processed.
 
