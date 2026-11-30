@@ -7,9 +7,11 @@ import java.time.Instant;
 // A session's totals are the sum of its batches.
 //
 // Rows are written by StudyBatchRepository.insertIfNew; this class defines the
-// table (created at startup) and will be used to read it.
+// table (created at startup) and is used to read it.
+//
+// Every read is for one user's sessions, so user_id is indexed.
 @Entity
-@Table(name = "study_batches")
+@Table(name = "study_batches", indexes = @Index(name = "idx_study_batches_user_id", columnList = "user_id"))
 public class StudyBatch {
 
     @Id

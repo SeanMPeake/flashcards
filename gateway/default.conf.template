@@ -5,6 +5,10 @@
 #   PORT               port the gateway listens on (80 locally; the host's port in the cloud)
 #   USER_SERVICE_HOST  host:port of the user service (user-service:8080 locally)
 #   DECK_SERVICE_HOST  host:port of the deck service (deck-service:8080 locally)
+#   INSIGHTS_SERVICE_HOST  host:port of the Review Insights service (review-insights-service:8080 locally)
+#
+# nginx picks the location with the longest matching prefix, so /api/users/ and
+# /api/insights/ win over the catch-all /api/ whatever order they are listed in.
 server {
     listen ${PORT};
 
@@ -17,6 +21,11 @@ server {
     # Forward user/account requests to the user service
     location /api/users/ {
         proxy_pass http://${USER_SERVICE_HOST};
+    }
+
+    # Forward study-progress insights requests to the Review Insights service
+    location /api/insights/ {
+        proxy_pass http://${INSIGHTS_SERVICE_HOST};
     }
 
     # Forward all other API requests to the deck service

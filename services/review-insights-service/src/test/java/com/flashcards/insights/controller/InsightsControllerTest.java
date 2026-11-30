@@ -1,0 +1,55 @@
+package com.flashcards.insights.controller;
+
+import com.flashcards.common.security.AuthenticatedUser;
+import com.flashcards.insights.dto.SessionSummary;
+import com.flashcards.insights.security.JwtAuthFilter;
+import com.flashcards.insights.service.InsightsService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Instant;
+import java.util.List;
+
+import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// Web Layer Test — loads the Spring MVC slice to check the endpoint's URL, that it
+// uses the logged-in user's id, and the JSON field names the page reads.
+//
+// The token filter is not part of this slice (it has its own tests), so each request
+// carries the logged-in user directly, the way the filter attaches it.
+@WebMvcTest(InsightsController.class)
+class InsightsControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private InsightsService insightsService;
+
+    @Test
+    @DisplayName("GET /api/insights/sessions returns the logged-in user's sessions as JSON")
+    void returnsSessionsOfLoggedInUser() throws Exception {
+        // Only user 7's sessions exist in the mock, so the response proves the
+        // controller asked for the logged-in user's id.
+        given(insightsService.recentSessions(7L)).willReturn(List.of(new SessionSummary(
+                "session-1", 3L, Instant.parse("2026-11-30T15:00:00Z"), Instant.parse("2026-11-30T15:10:00Z"),
+                10L, 3L, 0.3)));
+
+        mockMvc.perform(get("/api/insights/sessions")
+                        .requestAttr(JwtAuthFilter.AUTHENTICATED_USER, new AuthenticatedUser(7L, "SeanPeake")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].sessionId").value("session-1"))
+                .andExpect(jsonPath("$[0].deckId").value(3))
+                .andExpect(jsonPath("$[0].startedAt").value("2026-11-30T15:00:00Z"))
+                .andExpect(jsonPath("$[0].cardsReviewed").value(10))
+                .andExpect(jsonPath("$[0].cardsFlagged").value(3))
+                .andExpect(jsonPath("$[0].flagRate").value(0.3));
+    }
+}

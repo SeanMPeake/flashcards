@@ -57,7 +57,8 @@ services:
       interval: 5s
       retries: 20
 
-  # Consumes study events from its own queue and stores per-session progress.
+  # Consumes study events from its own queue and stores per-session progress;
+  # serves it at /api/insights/ through the gateway.
   review-insights-service:
     build:
       context: .
@@ -67,6 +68,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flashcards?currentSchema=insights
       SPRING_DATASOURCE_USERNAME: insights_svc
       SPRING_DATASOURCE_PASSWORD: insights_svc
+      JWT_SECRET: *jwt-secret
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: flashcards
       SPRING_RABBITMQ_PASSWORD: flashcards
@@ -99,6 +101,7 @@ services:
       PORT: 80
       USER_SERVICE_HOST: user-service:8080
       DECK_SERVICE_HOST: deck-service:8080
+      INSIGHTS_SERVICE_HOST: review-insights-service:8080
     ports:
       - "8080:80"   # the only port exposed to your machine
     volumes:
@@ -108,6 +111,7 @@ services:
     depends_on:
       - deck-service
       - user-service
+      - review-insights-service
 
 volumes:
   pgdata:

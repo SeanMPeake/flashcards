@@ -1,6 +1,7 @@
 package com.flashcards.insights.repository;
 
 import com.flashcards.insights.model.StudyBatch;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -8,8 +9,26 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 public interface StudyBatchRepository extends JpaRepository<StudyBatch, Long> {
+
+    // One user's study sessions, most recent first: each session's batches added up
+    // by the database (one row per session, not per batch). The Pageable sets how
+    // many sessions to return.
+    @Query("""
+        SELECT b.sessionId AS sessionId,
+               b.deckId AS deckId,
+               MIN(b.occurredAt) AS startedAt,
+               MAX(b.occurredAt) AS endedAt,
+               SUM(b.cardsReviewed) AS cardsReviewed,
+               SUM(b.cardsFlagged) AS cardsFlagged
+        FROM StudyBatch b
+        WHERE b.userId = :userId
+        GROUP BY b.sessionId, b.deckId
+        ORDER BY MAX(b.occurredAt) DESC
+        """)
+    List<SessionTotals> findSessionTotals(@Param("userId") Long userId, Pageable pageable);
 
     // Stores a batch unless one with the same event id is already stored. Returns 1
     // if it was stored, 0 if it was a duplicate.
