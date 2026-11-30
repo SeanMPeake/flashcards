@@ -10,6 +10,9 @@ import org.springframework.amqp.core.Message;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.RecoverableDataAccessException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.TransactionException;
 import tools.jackson.core.JacksonException;
@@ -24,12 +27,22 @@ import java.time.Instant;
 // idempotent (a repeat of a stored event id is skipped), so a repeat changes nothing.
 //
 // A message that can't be processed is handled by the kind of failure:
-// - Malformed (not readable as the event, or missing required fields): retrying can
-//   never fix it, so it is rejected at once and moved to the dead-letter queue.
-// - Database unavailable: usually temporary, so it is retried here with growing waits
-//   (1s, 2s, 4s, 8s, 10s). If it still fails, it is moved to the dead-letter queue
-//   rather than retried forever.
-// (At scale: a delayed retry queue that returns parked messages automatically.)
+// - Permanent (not readable as the event, invalid fields, or refused by the
+//   database, e.g. a value too long for its column): retrying can never fix it, so it
+//   is rejected at once and moved to the dead-letter queue.
+// - Temporary (the database can't be reached): retried here with growing waits
+//   (1s, 2s, 4s, 8s, 10s; about a minute with connection timeouts). If the database
+//   is still unreachable, the message is put back on the queue for another round,
+//   never parked: a valid event is never lost to an outage, however long.
+//
+// Limits of the temporary-failure handling (fine here; a production system would
+// add more): each round repeats with the same spacing and there is no retry limit,
+// so during a long outage the service keeps trying, about once a minute per message,
+// until the database returns or someone stops the service. At scale: a delayed retry
+// queue with growing delays between rounds (e.g. 1, 5, 30 minutes), a retry limit
+// after which the message is parked and someone is alerted, and pausing the
+// consumer while the database is down (a circuit breaker) so messages wait
+// untouched in the queue, plus monitoring of queue depth.
 //
 // A message is acknowledged, and removed from the queue, only when this method
 // returns normally.
@@ -77,7 +90,8 @@ public class StudyProgressListener {
         if (event.eventId() == null || event.eventId().isBlank()
                 || event.sessionId() == null || event.occurredAt() == null
                 || event.userId() <= 0 || event.deckId() <= 0
-                || event.cardsReviewed() < 0 || event.cardsFlagged() < 0) {
+                || event.cardsReviewed() < 0 || event.cardsFlagged() < 0
+                || event.cardsFlagged() > event.cardsReviewed()) {
             throw malformed("missing or invalid fields");
         }
         return event;
@@ -99,11 +113,15 @@ public class StudyProgressListener {
                 }
                 return;
             } catch (DataAccessException | TransactionException e) {
-                // TransactionException: the database couldn't even be reached to start one.
+                if (!databaseUnreachable(e)) {
+                    logger.warn("Moved study event {} to the dead-letter queue: the database refused it: {}",
+                            event.eventId(), e.getMessage());
+                    throw new AmqpRejectAndDontRequeueException("Study event refused by the database", e);
+                }
                 if (attempt >= retryDelaysMs.length) {
-                    logger.error("Could not store study event {} after {} attempts; moved it to the dead-letter queue",
-                            event.eventId(), attempt + 1, e);
-                    throw new AmqpRejectAndDontRequeueException("Database unavailable", e);
+                    logger.warn("Database still unreachable after {} attempts; returned study event {} to the queue for another round",
+                            attempt + 1, event.eventId());
+                    throw new ImmediateRequeueAmqpException("Database unreachable; will try again", e);
                 }
                 logger.warn("Could not store study event {} (attempt {}); retrying in {} ms: {}",
                         event.eventId(), attempt + 1, retryDelaysMs[attempt], e.getMessage());
@@ -112,12 +130,23 @@ public class StudyProgressListener {
         }
     }
 
+    // Errors that mean the database couldn't be reached, which a retry can fix. Any
+    // other database error means it refused this event, and would refuse it again.
+    private static boolean databaseUnreachable(RuntimeException e) {
+        return e instanceof TransactionException            // couldn't even start a transaction
+                || e instanceof DataAccessResourceFailureException
+                || e instanceof TransientDataAccessException
+                || e instanceof RecoverableDataAccessException;
+    }
+
     private void waitBeforeRetry(long delayMs) {
         try {
             Thread.sleep(delayMs);
         } catch (InterruptedException e) {
-            // The service is shutting down: put the message back on the queue, so it
-            // is processed after the restart rather than parked.
+            // Rare: nothing in this service interrupts the thread on purpose. (On a
+            // normal shutdown Spring waits briefly, then closes the connection, and the
+            // unacknowledged message is redelivered later anyway.) Put the message back
+            // on the queue rather than park it.
             Thread.currentThread().interrupt();
             throw new ImmediateRequeueAmqpException("Interrupted while waiting to retry", e);
         }

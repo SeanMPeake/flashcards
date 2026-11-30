@@ -8,9 +8,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+import org.springframework.amqp.ImmediateRequeueAmqpException;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.CannotCreateTransactionException;
 
 import java.nio.charset.StandardCharsets;
@@ -123,15 +125,37 @@ class StudyProgressListenerTest {
     }
 
     @Test
-    @DisplayName("If the database stays down, the event goes to the dead-letter queue after the last retry")
-    void deadLettersWhenDatabaseStaysDown() {
+    @DisplayName("If the database stays down, the event goes back on the queue for another round, not to the dead-letter queue")
+    void requeuesWhenDatabaseStaysDown() {
         given(repository.insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any()))
                 .willThrow(new DataAccessResourceFailureException("database unreachable"));
 
-        assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(EVENT)));
+        assertThrows(ImmediateRequeueAmqpException.class, () -> listener.onMessage(message(EVENT)));
 
         // The first attempt plus three retries.
         then(repository).should(times(4))
                 .insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    @DisplayName("An event the database refuses goes straight to the dead-letter queue, with no retries")
+    void deadLettersEventRefusedByDatabase() {
+        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any()))
+                .willThrow(new DataIntegrityViolationException("value too long for type character varying(255)"));
+
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(EVENT)));
+
+        then(repository).should(times(1))
+                .insertIfNew(anyString(), anyLong(), anyLong(), anyString(), anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    @DisplayName("An event with more cards flagged than reviewed goes straight to the dead-letter queue")
+    void rejectsMoreFlaggedThanReviewed() {
+        String impossible = EVENT.replace("\"cardsFlagged\":2", "\"cardsFlagged\":9");
+
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(impossible)));
+
+        then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), anyInt(), anyInt(), any(), any());
     }
 }

@@ -17,6 +17,11 @@ public interface StudyBatchRepository extends JpaRepository<StudyBatch, Long> {
     // The unique event_id decides in one atomic step: if the same event arrives twice
     // at once, the database stores the first and quietly skips the second. A "check if
     // it exists, then insert" in Java would leave a gap where both could get in.
+    //
+    // Known gap: the unit tests mock this repository, so this SQL is checked only live
+    // (a duplicate published twice gave one row). At scale: an integration test against
+    // a real Postgres (e.g. Testcontainers), so a renamed column or a lost unique
+    // constraint fails the build instead of every insert at runtime.
     @Modifying
     @Transactional
     @Query(value = """
