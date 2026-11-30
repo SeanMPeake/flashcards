@@ -48,7 +48,7 @@ import {
     loadEditDeckSummaries,
     onDeckSelected
 } from "./edit.js";
-import { loadProgress } from "./insights.js";
+import { openProgress } from "./insights.js";
 
 // — Login session —
 
@@ -75,12 +75,12 @@ homeButtonEl.addEventListener("click", () => {
     showHome();
 });
 
-// Progress, like Home, can be pressed mid-study, so it starts saving outstanding
-// progress the same way before switching screens.
-progressButtonEl.addEventListener("click", async () => {
-    leaveStudy();
+// Progress, like Home, can be pressed mid-study, so it saves outstanding progress
+// too. Like Log out, it waits for that save (the screen switches straight away and
+// shows "Loading sessions..."), so the session just studied is included.
+progressButtonEl.addEventListener("click", () => {
     showView("progress");
-    await loadProgress();
+    openProgress(leaveStudy());
 });
 
 progressBackButtonEl.addEventListener("click", () => {

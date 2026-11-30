@@ -15,8 +15,10 @@ public interface StudyBatchRepository extends JpaRepository<StudyBatch, Long> {
 
     // One user's study sessions, most recent first: each session's batches added up
     // by the database (one row per session, not per batch). The Pageable sets how
-    // many sessions to return. A session's batches all carry the same deck name (unless
-    // the deck was renamed mid-session), so MAX just picks it. Sessions that ended at the same moment are ordered by
+    // many sessions to return. A session's batches normally all carry the same deck
+    // name, which MAX returns. Known limit: if the deck is renamed in another tab
+    // mid-session, MAX returns the alphabetically last name, not necessarily the newest
+    // (taking the newest needs a more complex query; accepted as rare). Sessions that ended at the same moment are ordered by
     // session id, so the order (and which sessions fall within the limit) never changes
     // between requests.
     @Query("""
