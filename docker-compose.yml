@@ -1,6 +1,7 @@
-# Shared login-token secret (HS256): the user service signs tokens with it and the
-# deck service verifies them with it, so both must use the same value. Defined once
-# here (a YAML anchor) and referenced below with *jwt-secret. Local development only.
+# Shared login-token secret (HS256): the user service signs tokens with it, and every
+# service that checks tokens (deck, Review Insights) verifies them with it, so all must
+# use the same value. Defined once here (a YAML anchor) and referenced below with
+# *jwt-secret. Local development only.
 x-jwt-secret: &jwt-secret local-dev-only-jwt-secret-change-in-production
 
 services:
@@ -99,6 +100,7 @@ services:
     environment:
       # Filled into gateway/default.conf.template when nginx starts
       PORT: 80
+      DNS_RESOLVER: 127.0.0.11   # Docker's built-in DNS, which knows each service's address
       USER_SERVICE_HOST: user-service:8080
       DECK_SERVICE_HOST: deck-service:8080
       INSIGHTS_SERVICE_HOST: review-insights-service:8080
@@ -108,10 +110,8 @@ services:
       # Local convenience only: serve the frontend straight from your files, so an
       # edit shows up on browser refresh without rebuilding the image.
       - ./frontend:/usr/share/nginx/html:ro
-    depends_on:
-      - deck-service
-      - user-service
-      - review-insights-service
+    # No depends_on: the gateway looks services up per request, so it starts and
+    # serves the frontend whether or not any one service is up.
 
 volumes:
   pgdata:

@@ -16,6 +16,7 @@ import java.util.List;
 
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -51,5 +52,27 @@ class InsightsControllerTest {
                 .andExpect(jsonPath("$[0].cardsReviewed").value(10))
                 .andExpect(jsonPath("$[0].cardsFlagged").value(3))
                 .andExpect(jsonPath("$[0].flagRate").value(0.3));
+    }
+
+    @Test
+    @DisplayName("A failure while reading returns 500 in the shared {status, message} shape")
+    void serverErrorUsesSharedShape() throws Exception {
+        given(insightsService.recentSessions(7L)).willThrow(new RuntimeException("database unreachable"));
+
+        mockMvc.perform(get("/api/insights/sessions")
+                        .requestAttr(JwtAuthFilter.AUTHENTICATED_USER, new AuthenticatedUser(7L, "SeanPeake")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.message").value("An unexpected error occurred."));
+    }
+
+    @Test
+    @DisplayName("A wrong method returns 405 in the shared {status, message} shape")
+    void wrongMethodUsesSharedShape() throws Exception {
+        mockMvc.perform(post("/api/insights/sessions")
+                        .requestAttr(JwtAuthFilter.AUTHENTICATED_USER, new AuthenticatedUser(7L, "SeanPeake")))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.message").value("Method not allowed."));
     }
 }

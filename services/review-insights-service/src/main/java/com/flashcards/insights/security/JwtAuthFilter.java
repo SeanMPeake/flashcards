@@ -57,7 +57,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    // The same {status, message} shape the other services use for errors.
+    // The same {status, message} shape as every other error (see ErrorResponse).
     private void reject(HttpServletResponse response) throws IOException {
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

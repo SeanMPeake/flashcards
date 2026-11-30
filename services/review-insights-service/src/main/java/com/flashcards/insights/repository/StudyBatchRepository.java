@@ -15,7 +15,9 @@ public interface StudyBatchRepository extends JpaRepository<StudyBatch, Long> {
 
     // One user's study sessions, most recent first: each session's batches added up
     // by the database (one row per session, not per batch). The Pageable sets how
-    // many sessions to return.
+    // many sessions to return. Sessions that ended at the same moment are ordered by
+    // session id, so the order (and which sessions fall within the limit) never changes
+    // between requests.
     @Query("""
         SELECT b.sessionId AS sessionId,
                b.deckId AS deckId,
@@ -26,7 +28,7 @@ public interface StudyBatchRepository extends JpaRepository<StudyBatch, Long> {
         FROM StudyBatch b
         WHERE b.userId = :userId
         GROUP BY b.sessionId, b.deckId
-        ORDER BY MAX(b.occurredAt) DESC
+        ORDER BY MAX(b.occurredAt) DESC, b.sessionId
         """)
     List<SessionTotals> findSessionTotals(@Param("userId") Long userId, Pageable pageable);
 
