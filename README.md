@@ -34,7 +34,7 @@ docker compose up --build
 
 Open [http://localhost:8080](http://localhost:8080).
 
-This starts five containers: PostgreSQL, RabbitMQ, the deck service, the user service, and an nginx gateway. The gateway serves the frontend, forwards `/api/users/` requests to the user service and all other `/api/` requests to the deck service; it is the only port exposed to the network. The RabbitMQ management dashboard is at [http://localhost:15672](http://localhost:15672) (login `flashcards` / `flashcards`), reachable from this machine only. The database starts empty: `db/init.sql` creates each service's schema and login, and the deck service seeds sample decks on first run.
+This starts six containers: PostgreSQL, RabbitMQ, the deck service, the user service, the Review Insights service, and an nginx gateway. The gateway serves the frontend, forwards `/api/users/` requests to the user service and all other `/api/` requests to the deck service; it is the only port exposed to the network. The RabbitMQ management dashboard is at [http://localhost:15672](http://localhost:15672) (login `flashcards` / `flashcards`), reachable from this machine only. The database starts empty: `db/init.sql` creates each service's schema and login, and the deck service seeds sample decks on first run.
 
 To stop: `Ctrl+C`, or `docker compose down`. To also wipe the database and RabbitMQ's queues: `docker compose down -v`.
 
@@ -72,7 +72,8 @@ flashcards/
 │   │   └── src/
 │   │       ├── main/java/    Controllers, services, models, messaging
 │   │       └── test/         JUnit and MockMvc tests
-│   └── user-service/         Spring Boot: accounts, signup, login
+│   ├── user-service/         Spring Boot: accounts, signup, login
+│   └── review-insights-service/  Spring Boot: per-session study progress, from study events
 ├── db/init.sql               Database setup: one schema and login per service
 ├── docker-compose.yml        Local environment: postgres, rabbitmq, services, gateway
 └── .github/workflows/        CI/CD pipeline
@@ -95,5 +96,7 @@ Each saved batch also produces a `StudyProgressSaved` event (cards reviewed and 
 The event is written to an outbox table in the same database transaction as the priorities, and a background relay sends waiting events to RabbitMQ every two seconds, deleting each once the broker confirms it. If RabbitMQ is down, saving and studying are unaffected: events wait in the outbox and are sent when it is back. Delivery is at-least-once, so consumers skip events whose `eventId` they have already processed.
 
 Events are not stored for replay: a consumer receives events from the moment its queue first exists.
+
+The **Review Insights** service consumes these events from its own durable queue (`review-insights.study-progress`) and stores one row per batch in its own `insights` schema, skipping any event it has already stored. A message that can never be processed (malformed, or refused by the database) is moved at once to a dead-letter queue (`review-insights.study-progress.dlq`) rather than retried. A message that couldn't be stored because the database was unreachable is retried with growing waits for about a minute, then put back on the queue for another round, so a valid event is never lost to an outage.
 
 The frontend also uses two small custom structures: **NavigationStack** (browsable prev/next history) and **CardViewSet** (unique cards seen this session). The original Java MinHeap and CardHashMap from the data structures course are preserved in the [v1.0-dsa-final release](https://github.com/SeanMPeake/flashcards/releases/tag/v1.0-dsa-final).

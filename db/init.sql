@@ -9,3 +9,7 @@ CREATE SCHEMA users AUTHORIZATION user_svc;
 -- Deck service
 CREATE ROLE content_svc LOGIN PASSWORD 'content_svc';   -- local development only
 CREATE SCHEMA content AUTHORIZATION content_svc;
+
+-- Review Insights service
+CREATE ROLE insights_svc LOGIN PASSWORD 'insights_svc';   -- local development only
+CREATE SCHEMA insights AUTHORIZATION insights_svc;
