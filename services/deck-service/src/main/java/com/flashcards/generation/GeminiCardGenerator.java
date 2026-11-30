@@ -3,13 +3,15 @@ package com.flashcards.generation;
 import com.flashcards.model.TextLimits;
 import com.google.genai.Client;
 import com.google.genai.errors.ApiException;
-import com.google.genai.errors.ClientException;
 import com.google.genai.errors.GenAiIOException;
 import com.google.genai.errors.ServerException;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
 import com.google.genai.types.HttpOptions;
 import com.google.genai.types.HttpRetryOptions;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -29,6 +31,8 @@ import java.util.Map;
 // user is in them.
 @Component
 public class GeminiCardGenerator implements CardGenerator {
+
+    private static final Logger logger = LoggerFactory.getLogger(GeminiCardGenerator.class);
 
     private final String model;
     private final Client client;   // null when no API key is configured
@@ -62,39 +66,67 @@ public class GeminiCardGenerator implements CardGenerator {
             throw new GenerationFailedException("No Gemini API key is configured", false);
         }
 
+        // This call's own timeout: whatever is left of the overall budget, in milliseconds
+        // (the library's unit, confirmed in its source). Never below 1: the HTTP client
+        // underneath treats 0 as "no timeout at all". DeckGenerationService already
+        // refuses to start an attempt with under 2 seconds left; this is a second guard.
+        int timeoutMs = (int) Math.max(1, timeout.toMillis());
         GenerateContentConfig config = GenerateContentConfig.builder()
                 .responseMimeType("application/json")
                 .responseJsonSchema(cardsSchema(count))
-                // This call's own timeout: whatever is left of the overall budget.
-                .httpOptions(HttpOptions.builder().timeout((int) timeout.toMillis()).build())
+                .httpOptions(HttpOptions.builder().timeout(timeoutMs).build())
                 .build();
 
+        String text;
         try {
             GenerateContentResponse response = client.models.generateContent(model, prompt(topic, count), config);
-            String text = response.text();
-            if (text == null || text.isBlank()) {
-                throw new GenerationFailedException("The model returned no text", true);
-            }
-            return text;
+            text = response.text();
         } catch (ApiException e) {
             throw new GenerationFailedException(
                     "Gemini returned HTTP " + e.code() + ": " + e.message(), isRetryable(e), e);
         } catch (GenAiIOException e) {
             // Network problems and timeouts: the next attempt may well get through.
             throw new GenerationFailedException("Could not reach Gemini: " + e.getMessage(), true, e);
+        } catch (RuntimeException e) {
+            // Anything else the library throws. Caught so it can never reach the user as
+            // a 400 or 500 carrying the library's internal message: like every failure,
+            // it ends as the single 503. Not retried: with an unknown cause, a retry
+            // mostly spends free quota. The full error is logged so the cause can be found.
+            logger.error("Unexpected error from the Gemini library", e);
+            throw new GenerationFailedException("Unexpected error from the Gemini library: " + e, false, e);
         }
+
+        // No text: usually a passing glitch, so worth retrying. Known limit: if Google's
+        // safety filter refused the prompt, a retry would likely be refused too (very
+        // unlikely for the school subjects offered here).
+        if (text == null || text.isBlank()) {
+            throw new GenerationFailedException("The model returned no text", true);
+        }
+        return text;
     }
 
-    // Worth retrying: rate limited (429) or a problem on Google's side (5xx). Any
-    // other 4xx (a bad request, a bad key) would fail the same way every time.
+    // Worth retrying: request timeout (408), rate limited (429), or a problem on
+    // Google's side (5xx). Any other 4xx (a bad request, a bad key) would fail the same
+    // way every time.
+    //
+    // Known limit: a 429 can mean a per-minute limit (a short wait may help) or the free
+    // tier's daily quota being used up (it won't). Telling them apart would mean parsing
+    // Google's error text, which is fragile, so every 429 is retried; the worst case is
+    // two wasted retries (about 3 s) before the same 503. A refused request doesn't use quota.
     static boolean isRetryable(ApiException e) {
         if (e instanceof ServerException) {
             return true;
         }
-        if (e instanceof ClientException) {
-            return e.code() == 429;
+        return e.code() == 408 || e.code() == 429 || e.code() >= 500;
+    }
+
+    // Closes the client's connection pool and background threads when the deck service
+    // shuts down, instead of leaving them for the JVM to clean up.
+    @PreDestroy
+    public void close() {
+        if (client != null) {
+            client.close();
         }
-        return e.code() == 429 || e.code() >= 500;
     }
 
     private static String prompt(String topic, int count) {

@@ -84,7 +84,7 @@ class DeckGenerationServiceTest {
     }
 
     private DeckGenerationService service(FakeGenerator generator) {
-        return new DeckGenerationService(generator, jsonMapper, 3, Duration.ofSeconds(30), NO_WAIT);
+        return new DeckGenerationService(generator, jsonMapper, 3, Duration.ofSeconds(30), Duration.ZERO, NO_WAIT);
     }
 
     @Test
@@ -192,7 +192,7 @@ class DeckGenerationServiceTest {
             sleepQuietly(20);
             throw new GenerationFailedException("timed out", true);
         }).then(validCards());
-        DeckGenerationService service = new DeckGenerationService(generator, jsonMapper, 3, Duration.ofSeconds(30), NO_WAIT);
+        DeckGenerationService service = new DeckGenerationService(generator, jsonMapper, 3, Duration.ofSeconds(30), Duration.ZERO, NO_WAIT);
 
         service.generate(TOPIC);
 
@@ -209,10 +209,28 @@ class DeckGenerationServiceTest {
             sleepQuietly(150);   // longer than the whole budget below
             throw new GenerationFailedException("timed out", true);
         });
-        DeckGenerationService service = new DeckGenerationService(generator, jsonMapper, 3, Duration.ofMillis(100), NO_WAIT);
+        DeckGenerationService service = new DeckGenerationService(generator, jsonMapper, 3, Duration.ofMillis(100), Duration.ZERO, NO_WAIT);
 
         assertThrows(DeckGenerationUnavailableException.class, () -> service.generate(TOPIC));
         assertEquals(1, generator.calls());
+    }
+
+    @Test
+    @DisplayName("No attempt starts with less than the minimum attempt time left")
+    void noAttemptWithTooLittleTimeLeft() {
+        // Budget 300 ms, minimum 200 ms: the first attempt takes 150 ms and fails, leaving
+        // about 150 ms, which is under the minimum, so no retry is started.
+        FakeGenerator generator = new FakeGenerator().thenSupply(() -> {
+            sleepQuietly(150);
+            throw new GenerationFailedException("timed out", true);
+        }).then(validCards());
+        DeckGenerationService service = new DeckGenerationService(
+                generator, jsonMapper, 3, Duration.ofMillis(300), Duration.ofMillis(200), NO_WAIT);
+
+        assertThrows(DeckGenerationUnavailableException.class, () -> service.generate(TOPIC));
+        assertEquals(1, generator.calls());
+        assertTrue(generator.timeouts.get(0).compareTo(Duration.ofMillis(200)) >= 0,
+                "an attempt that does start always gets at least the minimum");
     }
 
     @Test
@@ -225,7 +243,7 @@ class DeckGenerationServiceTest {
             awaitQuietly(release);
             return validCards();
         });
-        DeckGenerationService service = new DeckGenerationService(generator, jsonMapper, 1, Duration.ofSeconds(30), NO_WAIT);
+        DeckGenerationService service = new DeckGenerationService(generator, jsonMapper, 1, Duration.ofSeconds(30), Duration.ZERO, NO_WAIT);
 
         // The first generation takes the only slot and waits inside the "AI call".
         CompletableFuture<GeneratedDeckResponse> first = CompletableFuture.supplyAsync(() -> service.generate(TOPIC));

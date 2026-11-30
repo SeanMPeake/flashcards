@@ -21,6 +21,12 @@ class GeminiCardGeneratorTest {
     }
 
     @Test
+    @DisplayName("A request timeout (408) is worth retrying")
+    void requestTimeoutIsRetryable() {
+        assertTrue(GeminiCardGenerator.isRetryable(new ClientException(408, "DEADLINE_EXCEEDED", "timeout")));
+    }
+
+    @Test
     @DisplayName("A provider error (5xx) is worth retrying")
     void serverErrorIsRetryable() {
         assertTrue(GeminiCardGenerator.isRetryable(new ServerException(503, "UNAVAILABLE", "overloaded")));

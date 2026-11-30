@@ -13,7 +13,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -30,13 +29,17 @@ import java.util.concurrent.ThreadLocalRandom;
 //   turned away immediately rather than queued, so a slow provider can tie up at most
 //   3 of the service's request threads; studying and editing keep working for everyone.
 // - Time budget: the user waits at most 30 seconds in all. Each attempt gets whatever
-//   time is left, so retries never stretch the wait.
+//   time is left, so retries never stretch the wait, and no attempt starts with less
+//   than 2 seconds left (see MIN_ATTEMPT).
 // - Retries: up to 2 more attempts, after 1 s and 2 s plus up to 30% random jitter, for
 //   failures that may pass (timeouts, provider errors, rate limits, unusable output);
 //   never for ones that would fail the same way again (a rejected request, a bad key).
 // - Validation: the model's output is checked before anyone sees it: exactly 15 cards,
 //   each with a non-blank front and back within the shared 255-character limit, and no
 //   repeated questions. Anything else counts as a failed attempt.
+//
+// Any failure, including an unexpected error from the AI library, ends as one 503 with
+// one message, so no internal detail ever reaches the user; the reason is logged.
 //
 // Not built (report discussion): a circuit breaker that stops calling the provider for
 // a while after repeated failures.
@@ -51,24 +54,35 @@ public class DeckGenerationService {
     static final Duration BUDGET = Duration.ofSeconds(30);
     static final long[] RETRY_DELAYS_MS = {1000, 2000};
 
+    // An attempt isn't started with less than this left of the budget. Generating 15
+    // cards takes a few seconds, so a shorter attempt can't succeed and would only spend
+    // free quota. It also guarantees every attempt gets a real timeout: one that rounded
+    // down to 0 ms would mean "no timeout at all" to the HTTP client underneath, and a
+    // stalled call could then hold one of the bulkhead's slots forever.
+    static final Duration MIN_ATTEMPT = Duration.ofSeconds(2);
+
     private final CardGenerator generator;
     private final JsonMapper jsonMapper;
+    private final int maxConcurrent;
     private final Semaphore slots;
     private final Duration budget;
+    private final Duration minAttempt;
     private final long[] retryDelaysMs;
 
     @Autowired
     public DeckGenerationService(CardGenerator generator, JsonMapper jsonMapper) {
-        this(generator, jsonMapper, MAX_CONCURRENT, BUDGET, RETRY_DELAYS_MS);
+        this(generator, jsonMapper, MAX_CONCURRENT, BUDGET, MIN_ATTEMPT, RETRY_DELAYS_MS);
     }
 
     // For tests, which use a fake generator, short budgets and no waiting.
-    DeckGenerationService(CardGenerator generator, JsonMapper jsonMapper,
-                          int maxConcurrent, Duration budget, long[] retryDelaysMs) {
+    DeckGenerationService(CardGenerator generator, JsonMapper jsonMapper, int maxConcurrent,
+                          Duration budget, Duration minAttempt, long[] retryDelaysMs) {
         this.generator = generator;
         this.jsonMapper = jsonMapper;
+        this.maxConcurrent = maxConcurrent;
         this.slots = new Semaphore(maxConcurrent);
         this.budget = budget;
+        this.minAttempt = minAttempt;
         this.retryDelaysMs = retryDelaysMs;
     }
 
@@ -85,7 +99,7 @@ public class DeckGenerationService {
             throw unavailable("no AI provider is configured (GEMINI_API_KEY is not set)");
         }
         if (!slots.tryAcquire()) {
-            throw unavailable("the limit of " + MAX_CONCURRENT + " simultaneous generations was reached");
+            throw unavailable("the limit of " + maxConcurrent + " simultaneous generations was reached");
         }
         try {
             List<GeneratedCardResponse> cards = generateWithRetries(topic);
@@ -96,12 +110,15 @@ public class DeckGenerationService {
         }
     }
 
+    // The budget is measured with System.nanoTime(), Java's clock for elapsed time, which
+    // only moves forward. The wall clock (Instant.now()) can jump if the system corrects
+    // its time, which would stretch or shrink the budget mid-generation.
     private List<GeneratedCardResponse> generateWithRetries(String topic) {
-        Instant deadline = Instant.now().plus(budget);
+        long deadline = System.nanoTime() + budget.toNanos();
         for (int attempt = 0; ; attempt++) {
-            Duration remaining = Duration.between(Instant.now(), deadline);
-            if (remaining.isNegative() || remaining.isZero()) {
-                throw unavailable("the " + budget.toSeconds() + " s budget ran out");
+            Duration remaining = Duration.ofNanos(deadline - System.nanoTime());
+            if (remaining.compareTo(minAttempt) < 0) {
+                throw unavailable("too little of the " + budget.toSeconds() + " s budget left for another attempt");
             }
 
             GenerationFailedException failure;
@@ -115,7 +132,7 @@ public class DeckGenerationService {
                 throw unavailable("attempt " + (attempt + 1) + " failed: " + failure.getMessage());
             }
             long wait = withJitter(retryDelaysMs[attempt]);
-            if (Instant.now().plusMillis(wait).isAfter(deadline)) {
+            if (System.nanoTime() + Duration.ofMillis(wait).toNanos() > deadline) {
                 throw unavailable("no time left in the budget to retry after: " + failure.getMessage());
             }
             logger.warn("Deck generation attempt {} failed, retrying in {} ms: {}",
