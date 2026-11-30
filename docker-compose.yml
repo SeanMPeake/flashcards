@@ -38,8 +38,8 @@ services:
       # No wait for RabbitMQ: events wait in the outbox table until the broker is
       # reachable, so the deck service starts and serves requests without it.
 
-  # Message broker. The deck service publishes study events to it; Review Insights and
-  # Analytics will each consume them from their own queue.
+  # Message broker. The deck service publishes study events to it; Review Insights
+  # (and later Analytics) each consume them from their own queue.
   rabbitmq:
     image: rabbitmq:4.3.8-management   # -management includes the web dashboard
     # RabbitMQ keeps its data under its node name, which includes the hostname. A fixed
@@ -56,6 +56,25 @@ services:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 5s
       retries: 20
+
+  # Consumes study events from its own queue and stores per-session progress.
+  review-insights-service:
+    build:
+      context: .
+      dockerfile: services/review-insights-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flashcards?currentSchema=insights
+      SPRING_DATASOURCE_USERNAME: insights_svc
+      SPRING_DATASOURCE_PASSWORD: insights_svc
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: flashcards
+      SPRING_RABBITMQ_PASSWORD: flashcards
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # No wait for RabbitMQ: the listener keeps trying to connect until the broker is
+      # up, and events wait in its durable queue while this service is down.
 
   user-service:
     build:
