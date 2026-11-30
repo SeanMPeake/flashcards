@@ -41,6 +41,15 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(HttpStatus.NOT_FOUND.value(), ex.getMessage()));
     }
 
+    // Deck generation failed for any reason (no key, too many at once, every attempt
+    // failed). The reason was logged by DeckGenerationService; the user gets one message.
+    @ExceptionHandler(DeckGenerationUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleGenerationUnavailable(DeckGenerationUnavailableException ex) {
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponse(HttpStatus.SERVICE_UNAVAILABLE.value(), "Unable to generate a deck right now."));
+    }
+
     // IllegalArgumentException is thrown when a null or invalid argument reaches the
     // model (e.g. a Deck or Card built without required fields). Surfaces as 400.
     @ExceptionHandler(IllegalArgumentException.class)
