@@ -153,6 +153,29 @@ export async function deleteCard(deckId, cardId) {
     }
 }
 
+// The subjects a starter deck can be generated for.
+export async function fetchGenerationTopics() {
+    const response = await apiFetch("/api/decks/generate/topics");
+    if (!response.ok) {
+        throw new Error("Unable to load topics.");
+    }
+    return response.json();
+}
+
+// Generates a starter deck on a topic and saves it as the user's deck. Returns the
+// saved deck, like createDeck. Can take several seconds (the server allows up to 30).
+export async function generateDeck(topic) {
+    const response = await apiFetch("/api/decks/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic })
+    });
+    if (!response.ok) {
+        throw new Error("Unable to generate a deck right now.");
+    }
+    return response.json();
+}
+
 // Loads the logged-in user's recent study sessions from the Review Insights service.
 export async function fetchRecentSessions() {
     const response = await apiFetch("/api/insights/sessions");

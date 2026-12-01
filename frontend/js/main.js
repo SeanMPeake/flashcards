@@ -10,6 +10,7 @@ import {
     logoutButtonEl,
     studyModeButtonEl,
     editModeButtonEl,
+    generateDeckButtonEl,
     backToHomeButtonEl,
     backToDecksButtonEl,
     flashcardEl,
@@ -49,6 +50,7 @@ import {
     onDeckSelected
 } from "./edit.js";
 import { openProgress } from "./insights.js";
+import { handleGenerateDeck, loadGenerationTopics } from "./generate.js";
 
 // — Login session —
 
@@ -127,7 +129,17 @@ async function selectDeck(deckId, deckName) {
 // Wire up navigation and study interactions after the module loads.
 studyModeButtonEl.addEventListener("click", async () => {
     showView("deckSelection");
+    loadGenerationTopics();
     await loadDeckSummaries();
+});
+
+// A generated deck is already saved: refresh the deck list in the background (so it
+// appears there when the user comes back), then open it like any other deck.
+generateDeckButtonEl.addEventListener("click", async () => {
+    await handleGenerateDeck(async (deckId, deckName) => {
+        loadDeckSummaries();
+        await selectDeck(deckId, deckName);
+    });
 });
 
 editModeButtonEl.addEventListener("click", async () => {

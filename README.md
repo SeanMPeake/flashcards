@@ -10,6 +10,7 @@ A web-based study tool for organizing flashcards into decks and reviewing them t
 - Mark a card for earlier re-review during a session
 - Navigate backward and forward through previously viewed cards without affecting the scheduler
 - Session coverage display tracks unique cards seen per session
+- Generate a starter deck: pick a topic and AI (Google Gemini) writes 15 cards, saved as your own deck and opened straight into study; it stays fully editable
 - Progress page lists recent study sessions per deck: cards reviewed, cards flagged for review, and the flag rate
 - Data persists across sessions via PostgreSQL
 
