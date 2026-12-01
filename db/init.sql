@@ -13,3 +13,7 @@ CREATE SCHEMA content AUTHORIZATION content_svc;
 -- Review Insights service
 CREATE ROLE insights_svc LOGIN PASSWORD 'insights_svc';   -- local development only
 CREATE SCHEMA insights AUTHORIZATION insights_svc;
+
+-- Analytics service
+CREATE ROLE analytics_svc LOGIN PASSWORD 'analytics_svc';   -- local development only
+CREATE SCHEMA analytics AUTHORIZATION analytics_svc;
