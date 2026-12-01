@@ -4,6 +4,7 @@ import com.flashcards.dto.request.CreateDeckRequest;
 import com.flashcards.dto.request.UpdateDeckRequest;
 import com.flashcards.dto.response.DeckResponse;
 import com.flashcards.dto.response.DeckSummaryResponse;
+import com.flashcards.generation.GeneratedCard;
 
 import java.util.List;
 
@@ -16,6 +17,9 @@ public interface DeckService {
     DeckResponse getDeckById(Long userId, Long id);
 
     DeckResponse createDeck(Long userId, CreateDeckRequest request);
+
+    // Creates a deck together with its cards, all or nothing (used for generated decks).
+    DeckResponse createDeckWithCards(Long userId, String name, String description, List<GeneratedCard> cards);
 
     DeckResponse updateDeck(Long userId, Long id, UpdateDeckRequest request);
 
