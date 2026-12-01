@@ -1,14 +1,17 @@
 package com.flashcards.analytics.model;
 
 import jakarta.persistence.*;
-import java.time.Instant;
+import java.time.LocalDate;
 
 // An event that has already been added to the totals, so a redelivered copy is skipped
 // (see AnalyticsRecorder).
 //
-// Only a SHA-256 hash of the event id is kept, never the id itself: event ids start
-// with the user id ("userId:batchId"), and Analytics stores nothing that identifies a
-// user. Equal ids give equal hashes, so duplicates are still recognised.
+// Only a keyed hash of the event id is kept, never the id (see EventHasher for why).
+//
+// Only the date it was processed is kept, not the exact time: a precise timestamp next
+// to each event could be matched against Review Insights' timestamps for the same
+// event, linking the two. The date is all that pruning needs. (Exact times for
+// troubleshooting are in the service's logs, which are separate and short-lived.)
 //
 // At scale: prune rows older than a few days (duplicates arrive within minutes or
 // hours), so the table doesn't grow forever.
@@ -20,8 +23,8 @@ public class ProcessedEvent {
     @Column(name = "event_hash", length = 64)
     private String eventHash;
 
-    @Column(name = "received_at", nullable = false)
-    private Instant receivedAt;
+    @Column(name = "processed_on", nullable = false)
+    private LocalDate processedOn;
 
     public ProcessedEvent() {
     }
@@ -30,7 +33,7 @@ public class ProcessedEvent {
         return eventHash;
     }
 
-    public Instant getReceivedAt() {
-        return receivedAt;
+    public LocalDate getProcessedOn() {
+        return processedOn;
     }
 }

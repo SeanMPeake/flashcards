@@ -1,15 +1,17 @@
 package com.flashcards.analytics.service;
 
 import com.flashcards.analytics.repository.AnalyticsRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -21,7 +23,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 
 // Unit Test — AnalyticsRecorder counts each event exactly once, in the right hour,
-// and keeps only a hash of the event id.
+// keeping only a keyed hash of the event id and the date it was processed.
 @ExtendWith(MockitoExtension.class)
 class AnalyticsRecorderTest {
 
@@ -30,18 +32,24 @@ class AnalyticsRecorderTest {
     @Mock
     private AnalyticsRepository repository;
 
-    @InjectMocks
+    private final EventHasher hasher = new EventHasher("test-only-analytics-secret-32-bytes!!");
+
     private AnalyticsRecorder recorder;
 
+    @BeforeEach
+    void createRecorder() {
+        recorder = new AnalyticsRecorder(repository, hasher);
+    }
+
     @Test
-    @DisplayName("A new event is marked as processed, then added to the totals for its hour")
+    @DisplayName("A new event is marked as processed (keyed hash, date only), then added to its hour")
     void countsNewEvent() {
-        given(repository.markProcessed(eq(AnalyticsRecorder.hashOf(EVENT_ID)), any())).willReturn(1);
+        given(repository.markProcessed(eq(hasher.hash(EVENT_ID)), any())).willReturn(1);
 
         assertTrue(recorder.record(EVENT_ID, 5, 2, Instant.parse("2026-12-01T15:47:44Z")));
 
         InOrder order = inOrder(repository);
-        order.verify(repository).markProcessed(eq(AnalyticsRecorder.hashOf(EVENT_ID)), any());
+        order.verify(repository).markProcessed(hasher.hash(EVENT_ID), LocalDate.now(ZoneOffset.UTC));
         order.verify(repository).addToHour(Instant.parse("2026-12-01T15:00:00Z"), 5, 2);
     }
 
@@ -53,18 +61,6 @@ class AnalyticsRecorderTest {
         assertFalse(recorder.record(EVENT_ID, 5, 2, Instant.parse("2026-12-01T15:47:44Z")));
 
         then(repository).should(never()).addToHour(any(), anyInt(), anyInt());
-    }
-
-    @Test
-    @DisplayName("The hash is stable and 64 hex characters, and doesn't contain the user id")
-    void hashHidesUserId() {
-        String hash = AnalyticsRecorder.hashOf(EVENT_ID);
-
-        assertEquals(hash, AnalyticsRecorder.hashOf(EVENT_ID), "the same id always gives the same hash");
-        assertTrue(hash.matches("[0-9a-f]{64}"));
-        assertFalse(hash.contains("1:"), "the user id prefix is not readable from the hash");
-        assertNotEquals(hash, AnalyticsRecorder.hashOf("2:11111111-1111-1111-1111-111111111111"),
-                "a different event id gives a different hash");
     }
 
     @Test

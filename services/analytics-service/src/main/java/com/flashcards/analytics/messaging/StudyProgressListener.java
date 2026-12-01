@@ -1,6 +1,7 @@
 package com.flashcards.analytics.messaging;
 
 import com.flashcards.analytics.service.AnalyticsRecorder;
+import com.flashcards.analytics.service.EventHasher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
@@ -13,9 +14,11 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.RecoverableDataAccessException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 // Receives study events from this service's queue and adds each one to the anonymous
@@ -32,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 // cap (at scale: a delayed retry queue with growing delays, a retry limit plus an
 // alert, and pausing the consumer while the database is down).
 //
-// Logs identify an event only by the start of its hash, never by its id, which
+// Logs identify an event only by the start of its keyed hash, never by its id, which
 // begins with the user id.
 //
 // A message is acknowledged, and removed from the queue, only when this method
@@ -51,16 +54,18 @@ public class StudyProgressListener {
             .build();
 
     private final AnalyticsRecorder recorder;
+    private final EventHasher hasher;
     private final long[] retryDelaysMs;
 
     @Autowired
-    public StudyProgressListener(AnalyticsRecorder recorder) {
-        this(recorder, RETRY_DELAYS_MS);
+    public StudyProgressListener(AnalyticsRecorder recorder, EventHasher hasher) {
+        this(recorder, hasher, RETRY_DELAYS_MS);
     }
 
     // For tests, which pass zero delays.
-    StudyProgressListener(AnalyticsRecorder recorder, long[] retryDelaysMs) {
+    StudyProgressListener(AnalyticsRecorder recorder, EventHasher hasher, long[] retryDelaysMs) {
         this.recorder = recorder;
+        this.hasher = hasher;
         this.retryDelaysMs = retryDelaysMs;
     }
 
@@ -70,20 +75,55 @@ public class StudyProgressListener {
         recordWithRetry(event);
     }
 
-    // Reads the fields Analytics needs, or rejects the message for good if they aren't valid.
+    // Checks the whole event against the contract, then reads only the fields Analytics
+    // needs; rejects the message for good if it isn't a valid event.
     private StudyProgressFields read(Message message) {
-        StudyProgressFields event;
+        JsonNode json;
         try {
-            event = jsonMapper.readValue(message.getBody(), StudyProgressFields.class);
+            json = jsonMapper.readTree(message.getBody());
+        } catch (JacksonException e) {
+            throw malformed("not readable as JSON: " + e.getOriginalMessage());
+        }
+        String problem = contractProblem(json);
+        if (problem != null) {
+            throw malformed(problem);
+        }
+        try {
+            return jsonMapper.treeToValue(json, StudyProgressFields.class);
         } catch (JacksonException e) {
             throw malformed("not readable as a study event: " + e.getOriginalMessage());
         }
-        if (event.eventId() == null || event.eventId().isBlank() || event.occurredAt() == null
-                || event.cardsReviewed() < 0 || event.cardsFlagged() < 0
-                || event.cardsFlagged() > event.cardsReviewed()) {
-            throw malformed("missing or invalid fields");
-        }
-        return event;
+    }
+
+    // Every field the StudyProgressSaved contract requires, checked on the raw JSON:
+    // present and valid, so a missing count is rejected instead of being read as 0. It
+    // includes the user id, deck and session, which Analytics checks but never maps or
+    // stores, so Analytics and Review Insights accept and reject exactly the same events
+    // and their numbers can't disagree. (The same check is in Review Insights' listener;
+    // at scale, a shared, language-neutral schema such as JSON Schema.) Returns what's
+    // wrong, or null.
+    static String contractProblem(JsonNode event) {
+        if (!nonBlankString(event.path("eventId"))) return "eventId is missing or blank";
+        if (!positiveWholeNumber(event.path("userId"))) return "userId is missing or not a positive whole number";
+        if (!positiveWholeNumber(event.path("deckId"))) return "deckId is missing or not a positive whole number";
+        if (!nonBlankString(event.path("sessionId"))) return "sessionId is missing or blank";
+        if (!nonNegativeWholeNumber(event.path("cardsReviewed"))) return "cardsReviewed is missing or negative";
+        if (!nonNegativeWholeNumber(event.path("cardsFlagged"))) return "cardsFlagged is missing or negative";
+        if (event.path("cardsFlagged").asLong() > event.path("cardsReviewed").asLong()) return "more cards flagged than reviewed";
+        if (!nonBlankString(event.path("occurredAt"))) return "occurredAt is missing";
+        return null;
+    }
+
+    private static boolean nonBlankString(JsonNode node) {
+        return node.isString() && !node.asString().isBlank();
+    }
+
+    private static boolean positiveWholeNumber(JsonNode node) {
+        return node.isIntegralNumber() && node.asLong() > 0;
+    }
+
+    private static boolean nonNegativeWholeNumber(JsonNode node) {
+        return node.isIntegralNumber() && node.asLong() >= 0;
     }
 
     private AmqpRejectAndDontRequeueException malformed(String reason) {
@@ -92,7 +132,7 @@ public class StudyProgressListener {
     }
 
     private void recordWithRetry(StudyProgressFields event) {
-        String logId = AnalyticsRecorder.hashOf(event.eventId()).substring(0, 12);
+        String logId = hasher.hash(event.eventId()).substring(0, 12);
         for (int attempt = 0; ; attempt++) {
             try {
                 if (!recorder.record(event.eventId(), event.cardsReviewed(), event.cardsFlagged(), event.occurredAt())) {
@@ -118,9 +158,12 @@ public class StudyProgressListener {
     }
 
     // Errors that mean the database couldn't be reached, which a retry can fix. Any
-    // other database error means it refused this event, and would refuse it again.
+    // other database error means it refused this event, and would refuse it again. Of
+    // the transaction errors, only one means "no connection": a transaction that
+    // couldn't even start. Others (e.g. one already rolled back) fail the same way on
+    // every retry, so they go to the dead-letter queue instead of looping forever.
     private static boolean databaseUnreachable(RuntimeException e) {
-        return e instanceof TransactionException            // couldn't even start a transaction
+        return e instanceof CannotCreateTransactionException
                 || e instanceof DataAccessResourceFailureException
                 || e instanceof TransientDataAccessException
                 || e instanceof RecoverableDataAccessException;

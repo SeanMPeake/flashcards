@@ -93,6 +93,9 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flashcards?currentSchema=analytics
       SPRING_DATASOURCE_USERNAME: analytics_svc
       SPRING_DATASOURCE_PASSWORD: analytics_svc
+      # Key for the keyed hash of event ids, so Analytics' records can't be linked
+      # back to users without it. Local development only.
+      ANALYTICS_HASH_SECRET: local-dev-only-analytics-hash-secret-change-in-production
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: flashcards
       SPRING_RABBITMQ_PASSWORD: flashcards

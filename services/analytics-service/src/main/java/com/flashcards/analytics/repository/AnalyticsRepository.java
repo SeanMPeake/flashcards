@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 // The two writes AnalyticsRecorder makes for each event, in one transaction.
 //
@@ -19,11 +20,11 @@ public interface AnalyticsRepository extends JpaRepository<HourlyTotal, Instant>
     // copies of an event arriving at once can't both count.
     @Modifying
     @Query(value = """
-        INSERT INTO analytics.processed_events (event_hash, received_at)
-        VALUES (:eventHash, :receivedAt)
+        INSERT INTO analytics.processed_events (event_hash, processed_on)
+        VALUES (:eventHash, :processedOn)
         ON CONFLICT (event_hash) DO NOTHING
         """, nativeQuery = true)
-    int markProcessed(@Param("eventHash") String eventHash, @Param("receivedAt") Instant receivedAt);
+    int markProcessed(@Param("eventHash") String eventHash, @Param("processedOn") LocalDate processedOn);
 
     // Adds one batch to the totals for its hour, creating the hour's row if it's the first.
     @Modifying

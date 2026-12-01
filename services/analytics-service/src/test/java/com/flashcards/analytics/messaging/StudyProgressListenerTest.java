@@ -1,6 +1,7 @@
 package com.flashcards.analytics.messaging;
 
 import com.flashcards.analytics.service.AnalyticsRecorder;
+import com.flashcards.analytics.service.EventHasher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -47,7 +49,7 @@ class StudyProgressListenerTest {
     // Three retries with no waiting, so the tests run instantly.
     @BeforeEach
     void createListener() {
-        listener = new StudyProgressListener(recorder, new long[] {0, 0, 0});
+        listener = new StudyProgressListener(recorder, new EventHasher("test-only-analytics-secret-32-bytes!!"), new long[] {0, 0, 0});
     }
 
     private Message message(String json) {
@@ -136,6 +138,37 @@ class StudyProgressListenerTest {
     void deadLettersEventRefusedByDatabase() {
         given(recorder.record(anyString(), anyInt(), anyInt(), any()))
                 .willThrow(new DataIntegrityViolationException("refused"));
+
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(EVENT)));
+
+        then(recorder).should(times(1)).record(anyString(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("An event missing its card counts is rejected, not counted as an empty batch")
+    void rejectsMissingCounts() {
+        assertThrows(AmqpRejectAndDontRequeueException.class,
+                () -> listener.onMessage(message(EVENT.replace("\"cardsReviewed\":5,", ""))));
+
+        then(recorder).should(never()).record(any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("An invalid user id or a missing session is rejected, as Review Insights rejects it, though neither is stored")
+    void rejectsWhatReviewInsightsRejects() {
+        assertThrows(AmqpRejectAndDontRequeueException.class,
+                () -> listener.onMessage(message(EVENT.replace("\"userId\":1", "\"userId\":0"))));
+        assertThrows(AmqpRejectAndDontRequeueException.class,
+                () -> listener.onMessage(message(EVENT.replace("\"sessionId\":\"session-1\",", ""))));
+
+        then(recorder).should(never()).record(any(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("A transaction error a retry can't fix goes to the dead-letter queue instead of looping")
+    void deadLettersPermanentTransactionError() {
+        given(recorder.record(anyString(), anyInt(), anyInt(), any()))
+                .willThrow(new TransactionSystemException("commit failed"));
 
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(EVENT)));
 
