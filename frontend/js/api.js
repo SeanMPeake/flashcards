@@ -185,6 +185,17 @@ export async function fetchRecentSessions() {
     return response.json();
 }
 
+// Loads the anonymous, system-wide usage summary from the Analytics service:
+// { allTime: { cardsReviewed, cardsFlagged, studySaves, flagRate },
+//   lastSevenDaysByHour: [{ hourStart (UTC), cardsReviewed, cardsFlagged, studySaves }] }.
+export async function fetchAnalyticsSummary() {
+    const response = await apiFetch("/api/analytics/summary");
+    if (!response.ok) {
+        throw new Error("Unable to load analytics.");
+    }
+    return response.json();
+}
+
 // How long one save may take before it is treated as failed (and retried later).
 const SAVE_TIMEOUT_MS = 5000;
 

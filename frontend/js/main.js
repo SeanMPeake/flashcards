@@ -7,6 +7,9 @@ import {
     homeButtonEl,
     progressButtonEl,
     progressBackButtonEl,
+    progressAnalyticsLinkEl,
+    analyticsButtonEl,
+    analyticsBackButtonEl,
     logoutButtonEl,
     studyModeButtonEl,
     editModeButtonEl,
@@ -50,6 +53,7 @@ import {
     onDeckSelected
 } from "./edit.js";
 import { openProgress } from "./insights.js";
+import { loadAnalytics, loadAnalyticsLine } from "./analytics.js";
 import { handleGenerateDeck, loadGenerationTopics } from "./generate.js";
 
 // — Login session —
@@ -83,9 +87,28 @@ homeButtonEl.addEventListener("click", () => {
 progressButtonEl.addEventListener("click", () => {
     showView("progress");
     openProgress(leaveStudy());
+    loadAnalyticsLine();
 });
 
 progressBackButtonEl.addEventListener("click", () => {
+    showView("welcome");
+});
+
+// Analytics, like Home and Progress, can be pressed mid-study, so it starts saving
+// outstanding progress first. It doesn't wait for that save: the dashboard shows
+// everyone's activity, where one batch arriving a moment later makes no difference.
+analyticsButtonEl.addEventListener("click", () => {
+    leaveStudy();
+    showView("analytics");
+    loadAnalytics();
+});
+
+progressAnalyticsLinkEl.addEventListener("click", () => {
+    showView("analytics");
+    loadAnalytics();
+});
+
+analyticsBackButtonEl.addEventListener("click", () => {
     showView("welcome");
 });
 

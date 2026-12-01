@@ -8,6 +8,7 @@ import {
     createDeckViewEl,
     editViewEl,
     progressViewEl,
+    analyticsViewEl,
     deckListEl,
     deckListStatusEl
 } from "./dom.js";
@@ -35,6 +36,7 @@ export function showView(viewName) {
     createDeckViewEl.classList.add("hidden");
     editViewEl.classList.add("hidden");
     progressViewEl.classList.add("hidden");
+    analyticsViewEl.classList.add("hidden");
 
     if (viewName === "auth") {
         authViewEl.classList.remove("hidden");
@@ -52,6 +54,8 @@ export function showView(viewName) {
         editViewEl.classList.remove("hidden");
     } else if (viewName === "progress") {
         progressViewEl.classList.remove("hidden");
+    } else if (viewName === "analytics") {
+        analyticsViewEl.classList.remove("hidden");
     }
 }
 

@@ -8,12 +8,34 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
-// The two writes AnalyticsRecorder makes for each event, in one transaction.
+// The two writes AnalyticsRecorder makes for each event (in one transaction), and the
+// reads behind the usage summary.
 //
 // Known gap (as in Review Insights): unit tests mock this repository, so the SQL is
 // checked live; at scale, an integration test against a real Postgres.
 public interface AnalyticsRepository extends JpaRepository<HourlyTotal, Instant> {
+
+    // Sums of every hour ever recorded (zeros when there is no activity yet).
+    interface AllTimeSums {
+        long getCardsReviewed();
+
+        long getCardsFlagged();
+
+        long getBatches();
+    }
+
+    @Query("""
+        SELECT COALESCE(SUM(h.cardsReviewed), 0) AS cardsReviewed,
+               COALESCE(SUM(h.cardsFlagged), 0) AS cardsFlagged,
+               COALESCE(SUM(h.batches), 0) AS batches
+        FROM HourlyTotal h
+        """)
+    AllTimeSums allTimeSums();
+
+    // The hours with activity from `since` onwards, oldest first.
+    List<HourlyTotal> findByHourStartGreaterThanEqualOrderByHourStart(Instant since);
 
     // Records an event's hash as processed, unless it already is. Returns 1 if it was
     // new, 0 if it was a duplicate. The primary key decides in one atomic step, so two

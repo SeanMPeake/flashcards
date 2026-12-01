@@ -83,7 +83,8 @@ services:
       # up, and events wait in its durable queue while this service is down.
 
   # Consumes the same study events from its own queue and keeps anonymous, system-wide
-  # hourly totals. It never handles logins, so it has no JWT secret.
+  # hourly totals; serves them at /api/analytics/ through the gateway. It never handles
+  # logins, so it has no JWT secret.
   analytics-service:
     build:
       context: .
@@ -130,6 +131,7 @@ services:
       USER_SERVICE_HOST: user-service:8080
       DECK_SERVICE_HOST: deck-service:8080
       INSIGHTS_SERVICE_HOST: review-insights-service:8080
+      ANALYTICS_SERVICE_HOST: analytics-service:8080
     ports:
       - "8080:80"   # the only port exposed to your machine
     volumes:
