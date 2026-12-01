@@ -40,6 +40,12 @@ export const backToDecksButtonEl = document.getElementById("back-to-decks-button
 export const deckListEl = document.getElementById("deck-list");
 export const deckListStatusEl = document.getElementById("deck-list-status");
 
+// Generate a starter deck (Study Mode's deck list)
+export const generateDeckRowEl = document.getElementById("generate-deck-row");
+export const generateTopicSelectEl = document.getElementById("generate-topic-select");
+export const generateDeckButtonEl = document.getElementById("generate-deck-button");
+export const generateDeckStatusEl = document.getElementById("generate-deck-status");
+
 export const deckTitleEl = document.getElementById("deck-title");
 export const cardPositionEl = document.getElementById("card-position");
 export const flashcardEl = document.getElementById("flashcard");

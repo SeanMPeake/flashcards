@@ -58,6 +58,20 @@ public class DeckServiceImpl implements DeckService {
         return toResponse(deckRepository.save(deck));
     }
 
+    // One short transaction: the deck and all its cards are saved together, or not at
+    // all (cards cascade from the deck). Priorities run 1, 2, 3... in the given order,
+    // like the sample decks, so the cards are studied in the order they were written.
+    @Transactional
+    @Override
+    public DeckResponse createDeckWithCards(Long userId, String name, String description, List<NewCard> cards) {
+        Deck deck = new Deck(userId, name, description);
+        for (int i = 0; i < cards.size(); i++) {
+            NewCard card = cards.get(i);
+            deck.getCards().add(new Card(deck, card.frontText(), card.backText(), i + 1));
+        }
+        return toResponse(deckRepository.save(deck));
+    }
+
     @Transactional
     @Override
     public DeckResponse updateDeck(Long userId, Long id, UpdateDeckRequest request) {

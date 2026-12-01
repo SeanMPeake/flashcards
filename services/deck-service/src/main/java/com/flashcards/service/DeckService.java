@@ -17,6 +17,9 @@ public interface DeckService {
 
     DeckResponse createDeck(Long userId, CreateDeckRequest request);
 
+    // Creates a deck together with its cards, all or nothing (used for generated decks).
+    DeckResponse createDeckWithCards(Long userId, String name, String description, List<NewCard> cards);
+
     DeckResponse updateDeck(Long userId, Long id, UpdateDeckRequest request);
 
     void deleteDeck(Long userId, Long id);

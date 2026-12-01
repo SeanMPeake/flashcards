@@ -23,6 +23,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -186,6 +187,30 @@ class DeckServiceImplTest {
         assertEquals("New Deck", result.getName());
         assertEquals("A new deck", result.getDescription());
         assertEquals(0, result.getCardCount());
+    }
+
+    @Test
+    @DisplayName("createDeckWithCards saves the deck and its cards together, for the user, in order")
+    void createDeckWithCardsSavesCardsInOrder() {
+        given(deckRepository.save(any(Deck.class))).willAnswer(inv -> inv.getArgument(0));
+
+        DeckResponse result = deckService.createDeckWithCards(USER, "SQL Basics (generated)", "Starter deck",
+                List.of(new NewCard("What is a JOIN?", "Combines rows."),
+                        new NewCard("What is a primary key?", "A unique row identifier.")));
+
+        ArgumentCaptor<Deck> captor = ArgumentCaptor.forClass(Deck.class);
+        then(deckRepository).should().save(captor.capture());
+        Deck saved = captor.getValue();
+        assertEquals(USER, saved.getOwnerUserId());
+        assertEquals(2, saved.getCards().size());
+        // Each card belongs to the new deck, with priorities 1, 2... in the given order.
+        assertSame(saved, saved.getCards().get(0).getDeck());
+        assertEquals(1, saved.getCards().get(0).getPriority());
+        assertEquals(2, saved.getCards().get(1).getPriority());
+        assertEquals("What is a primary key?", saved.getCards().get(1).getFrontText());
+
+        assertEquals("SQL Basics (generated)", result.getName());
+        assertEquals(2, result.getCardCount());
     }
 
     @Test

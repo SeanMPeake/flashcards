@@ -502,6 +502,23 @@ h2 {
     width: min(100%, 460px);
 }
 
+/* Generate a starter deck (Study Mode's deck list) */
+.generate-deck-row {
+    margin-bottom: 24px;
+}
+
+.generate-deck-row .edit-input {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Same colour as the other disabled buttons */
+.generate-deck-row .primary-button:disabled {
+    background: #bda68f;
+    cursor: default;
+    transform: none;
+}
+
 /* Progress: recent study sessions */
 .progress-table {
     width: 100%;

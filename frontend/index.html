@@ -77,6 +77,16 @@
                     <button id="back-to-home-button" type="button" class="secondary-button">Back</button>
                 </div>
 
+                <!-- Hidden until the topic list loads; the deck list works either way -->
+                <div id="generate-deck-row" class="generate-deck-row hidden">
+                    <label class="edit-label" for="generate-topic-select">Generate a starter deck</label>
+                    <div class="form-actions">
+                        <select id="generate-topic-select" class="edit-input"></select>
+                        <button id="generate-deck-button" type="button" class="primary-button">Generate</button>
+                    </div>
+                    <p id="generate-deck-status" class="status-message hidden"></p>
+                </div>
+
                 <div id="deck-list" class="deck-list"></div>
                 <p id="deck-list-status" class="status-message hidden"></p>
             </div>
