@@ -6,6 +6,7 @@ export const sessionBarEl = document.getElementById("session-bar");
 export const sessionUsernameEl = document.getElementById("session-username");
 export const homeButtonEl = document.getElementById("home-button");
 export const progressButtonEl = document.getElementById("progress-button");
+export const analyticsButtonEl = document.getElementById("analytics-button");
 export const logoutButtonEl = document.getElementById("logout-button");
 
 // Login / signup
@@ -94,3 +95,19 @@ export const progressBackButtonEl = document.getElementById("progress-back-butto
 export const progressTableEl = document.getElementById("progress-table");
 export const progressTableBodyEl = document.getElementById("progress-table-body");
 export const progressStatusEl = document.getElementById("progress-status");
+export const progressAnalyticsLineEl = document.getElementById("progress-analytics-line");
+export const progressAnalyticsTextEl = document.getElementById("progress-analytics-text");
+export const progressAnalyticsLinkEl = document.getElementById("progress-analytics-link");
+
+// Analytics
+export const analyticsViewEl = document.getElementById("analytics-view");
+export const analyticsBackButtonEl = document.getElementById("analytics-back-button");
+export const analyticsContentEl = document.getElementById("analytics-content");
+export const analyticsTotalReviewedEl = document.getElementById("analytics-total-reviewed");
+export const analyticsFlagRateEl = document.getElementById("analytics-flag-rate");
+export const analyticsStudySavesEl = document.getElementById("analytics-study-saves");
+export const analyticsWeekTotalEl = document.getElementById("analytics-week-total");
+export const analyticsDaysChartEl = document.getElementById("analytics-days-chart");
+export const analyticsBusiestEl = document.getElementById("analytics-busiest");
+export const analyticsHoursChartEl = document.getElementById("analytics-hours-chart");
+export const analyticsStatusEl = document.getElementById("analytics-status");

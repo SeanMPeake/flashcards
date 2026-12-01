@@ -14,6 +14,7 @@
             <div class="session-actions">
                 <button id="home-button" type="button" class="secondary-button">Home</button>
                 <button id="progress-button" type="button" class="secondary-button">Progress</button>
+                <button id="analytics-button" type="button" class="secondary-button">Analytics</button>
                 <button id="logout-button" type="button" class="secondary-button">Log out</button>
             </div>
         </header>
@@ -233,6 +234,43 @@
                     <tbody id="progress-table-body"></tbody>
                 </table>
                 <p id="progress-status" class="status-message hidden"></p>
+
+                <!-- From the Analytics service, not Review Insights; hidden if it can't load -->
+                <p id="progress-analytics-line" class="status-message analytics-line hidden">
+                    <span id="progress-analytics-text"></span>
+                    <button id="progress-analytics-link" type="button" class="link-button">See analytics</button>
+                </p>
+            </div>
+        </section>
+
+        <!-- Analytics: anonymous, system-wide usage, from the Analytics service -->
+        <section id="analytics-view" class="view hidden">
+            <div class="panel">
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">Analytics</p>
+                        <h2>System-wide usage</h2>
+                    </div>
+                    <button id="analytics-back-button" type="button" class="secondary-button">Back</button>
+                </div>
+                <p class="status-message">Anonymous totals across all users, from the Analytics service. In a real app this would be an admin-only dashboard.</p>
+
+                <div id="analytics-content" class="hidden">
+                    <div class="stat-tiles">
+                        <div class="stat-tile"><span id="analytics-total-reviewed" class="stat-value"></span><span class="stat-label">Cards reviewed (all time)</span></div>
+                        <div class="stat-tile"><span id="analytics-flag-rate" class="stat-value"></span><span class="stat-label">Flagged for review</span></div>
+                        <div class="stat-tile"><span id="analytics-study-saves" class="stat-value"></span><span class="stat-label">Study saves</span></div>
+                    </div>
+
+                    <h3 class="chart-title">Last 7 days</h3>
+                    <p id="analytics-week-total" class="status-message"></p>
+                    <div id="analytics-days-chart" class="bar-chart"></div>
+
+                    <h3 class="chart-title">Busiest hours (last 7 days, your time)</h3>
+                    <p id="analytics-busiest" class="status-message"></p>
+                    <div id="analytics-hours-chart" class="bar-chart"></div>
+                </div>
+                <p id="analytics-status" class="status-message hidden"></p>
             </div>
         </section>
     </main>

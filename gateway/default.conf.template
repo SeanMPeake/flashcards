@@ -7,9 +7,11 @@
 #   USER_SERVICE_HOST      host:port of the user service (user-service:8080 locally)
 #   DECK_SERVICE_HOST      host:port of the deck service (deck-service:8080 locally)
 #   INSIGHTS_SERVICE_HOST  host:port of the Review Insights service (review-insights-service:8080 locally)
+#   ANALYTICS_SERVICE_HOST host:port of the Analytics service (analytics-service:8080 locally)
 #
-# nginx picks the location with the longest matching prefix, so /api/users/ and
-# /api/insights/ win over the catch-all /api/ whatever order they are listed in.
+# nginx picks the location with the longest matching prefix, so /api/users/,
+# /api/insights/ and /api/analytics/ win over the catch-all /api/ whatever order
+# they are listed in.
 server {
     listen ${PORT};
 
@@ -45,6 +47,16 @@ server {
     location /api/insights/ {
         set $insights_service http://${INSIGHTS_SERVICE_HOST};
         proxy_pass $insights_service;
+    }
+
+    # Forward system-wide usage requests to the Analytics service. The browser attaches
+    # the login token to every request, and the token carries the user id; Analytics
+    # needs no login and keeps nothing about users, so the token is removed here and
+    # never reaches it.
+    location /api/analytics/ {
+        set $analytics_service http://${ANALYTICS_SERVICE_HOST};
+        proxy_set_header Authorization "";
+        proxy_pass $analytics_service;
     }
 
     # Forward all other API requests to the deck service

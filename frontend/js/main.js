@@ -7,6 +7,9 @@ import {
     homeButtonEl,
     progressButtonEl,
     progressBackButtonEl,
+    progressAnalyticsLinkEl,
+    analyticsButtonEl,
+    analyticsBackButtonEl,
     logoutButtonEl,
     studyModeButtonEl,
     editModeButtonEl,
@@ -50,6 +53,7 @@ import {
     onDeckSelected
 } from "./edit.js";
 import { openProgress } from "./insights.js";
+import { loadAnalytics, loadAnalyticsLine } from "./analytics.js";
 import { handleGenerateDeck, loadGenerationTopics } from "./generate.js";
 
 // — Login session —
@@ -80,13 +84,48 @@ homeButtonEl.addEventListener("click", () => {
 // Progress, like Home, can be pressed mid-study, so it saves outstanding progress
 // too. Like Log out, it waits for that save (the screen switches straight away and
 // shows "Loading sessions..."), so the session just studied is included.
-progressButtonEl.addEventListener("click", () => {
+// The session table and the Analytics line both wait for the same save, so they
+// count the same sessions.
+function openProgressPage(lastSave) {
     showView("progress");
-    openProgress(leaveStudy());
+    openProgress(lastSave);
+    loadAnalyticsLine(lastSave);
+}
+
+progressButtonEl.addEventListener("click", () => {
+    openProgressPage(leaveStudy());
 });
 
 progressBackButtonEl.addEventListener("click", () => {
     showView("welcome");
+});
+
+// Analytics, like Home and Progress, can be pressed mid-study, so it starts saving
+// outstanding progress first. It doesn't wait for that save: the dashboard shows
+// everyone's activity, where one batch arriving a moment later makes no difference.
+// Where Analytics' Back button returns to: Progress if the user came from its
+// "See analytics" link, otherwise Home.
+let analyticsReturnsTo = "welcome";
+
+analyticsButtonEl.addEventListener("click", () => {
+    leaveStudy();
+    analyticsReturnsTo = "welcome";
+    showView("analytics");
+    loadAnalytics();
+});
+
+progressAnalyticsLinkEl.addEventListener("click", () => {
+    analyticsReturnsTo = "progress";
+    showView("analytics");
+    loadAnalytics();
+});
+
+analyticsBackButtonEl.addEventListener("click", () => {
+    if (analyticsReturnsTo === "progress") {
+        openProgressPage(null);   // reloaded, so it's current; nothing to save first
+    } else {
+        showView("welcome");
+    }
 });
 
 // Log out waits for one save attempt (at most a few seconds) while the login token

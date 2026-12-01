@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -65,6 +66,15 @@ class InsightsControllerTest {
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.message").value("An unexpected error occurred."));
+    }
+
+    @Test
+    @DisplayName("A client mistake (asking for XML) gets its own 4xx status, not a 500")
+    void clientMistakeKeepsItsStatus() throws Exception {
+        mockMvc.perform(get("/api/insights/sessions")
+                        .requestAttr(JwtAuthFilter.AUTHENTICATED_USER, new AuthenticatedUser(7L, "SeanPeake"))
+                        .accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable());
     }
 
     @Test

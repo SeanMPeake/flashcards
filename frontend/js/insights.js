@@ -10,7 +10,8 @@ import { progressViewEl, progressTableEl, progressTableBodyEl, progressStatusEl 
 // A batch saved just before opening Progress takes a moment to reach Review Insights
 // (the deck service's outbox relay, then RabbitMQ: about 1 to 2 seconds), so the
 // screen checks once more after this long and updates the rows in place.
-const FOLLOW_UP_MS = 3000;
+// Exported so the Progress page's Analytics line uses the same delay.
+export const FOLLOW_UP_MS = 3000;
 
 // Each load gets a number, and only the latest load's answer is drawn, so a slow,
 // older answer never replaces a newer one (the same idea as study.js's guard when the
