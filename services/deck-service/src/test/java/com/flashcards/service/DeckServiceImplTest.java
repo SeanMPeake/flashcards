@@ -5,7 +5,6 @@ import com.flashcards.dto.request.UpdateDeckRequest;
 import com.flashcards.dto.response.DeckResponse;
 import com.flashcards.dto.response.DeckSummaryResponse;
 import com.flashcards.exception.DeckNotFoundException;
-import com.flashcards.generation.GeneratedCard;
 import com.flashcards.model.Card;
 import com.flashcards.model.Deck;
 import com.flashcards.repository.DeckRepository;
@@ -196,8 +195,8 @@ class DeckServiceImplTest {
         given(deckRepository.save(any(Deck.class))).willAnswer(inv -> inv.getArgument(0));
 
         DeckResponse result = deckService.createDeckWithCards(USER, "SQL Basics (generated)", "Starter deck",
-                List.of(new GeneratedCard("What is a JOIN?", "Combines rows."),
-                        new GeneratedCard("What is a primary key?", "A unique row identifier.")));
+                List.of(new NewCard("What is a JOIN?", "Combines rows."),
+                        new NewCard("What is a primary key?", "A unique row identifier.")));
 
         ArgumentCaptor<Deck> captor = ArgumentCaptor.forClass(Deck.class);
         then(deckRepository).should().save(captor.capture());

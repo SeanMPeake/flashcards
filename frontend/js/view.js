@@ -12,8 +12,18 @@ import {
     deckListStatusEl
 } from "./dom.js";
 
+// Counts screen changes. Code that waits on a slow request can note the number when it
+// starts and compare it afterwards: if it changed, the user has navigated away (and
+// perhaps come back), so the answer belongs to a screen visit that has ended.
+let screenVisit = 0;
+
+export function currentScreenVisit() {
+    return screenVisit;
+}
+
 // Only one main screen should be visible at a time.
 export function showView(viewName) {
+    screenVisit++;
     // The session bar (username, Home, Log out) shows on every screen except login.
     sessionBarEl.classList.toggle("hidden", viewName === "auth");
 

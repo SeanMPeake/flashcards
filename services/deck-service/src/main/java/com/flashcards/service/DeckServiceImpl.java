@@ -6,7 +6,6 @@ import com.flashcards.dto.response.CardResponse;
 import com.flashcards.dto.response.DeckResponse;
 import com.flashcards.dto.response.DeckSummaryResponse;
 import com.flashcards.exception.DeckNotFoundException;
-import com.flashcards.generation.GeneratedCard;
 import com.flashcards.model.Card;
 import com.flashcards.model.Deck;
 import com.flashcards.repository.DeckRepository;
@@ -64,10 +63,10 @@ public class DeckServiceImpl implements DeckService {
     // like the sample decks, so the cards are studied in the order they were written.
     @Transactional
     @Override
-    public DeckResponse createDeckWithCards(Long userId, String name, String description, List<GeneratedCard> cards) {
+    public DeckResponse createDeckWithCards(Long userId, String name, String description, List<NewCard> cards) {
         Deck deck = new Deck(userId, name, description);
         for (int i = 0; i < cards.size(); i++) {
-            GeneratedCard card = cards.get(i);
+            NewCard card = cards.get(i);
             deck.getCards().add(new Card(deck, card.frontText(), card.backText(), i + 1));
         }
         return toResponse(deckRepository.save(deck));

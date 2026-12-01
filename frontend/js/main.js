@@ -133,12 +133,13 @@ studyModeButtonEl.addEventListener("click", async () => {
     await loadDeckSummaries();
 });
 
-// A generated deck is already saved: refresh the deck list in the background (so it
-// appears there when the user comes back), then open it like any other deck.
+// A generated deck is already saved. generate.js decides when to refresh the deck
+// list and whether to open the deck (see handleGenerateDeck); opening it uses the same
+// path as picking any deck.
 generateDeckButtonEl.addEventListener("click", async () => {
-    await handleGenerateDeck(async (deckId, deckName) => {
-        loadDeckSummaries();
-        await selectDeck(deckId, deckName);
+    await handleGenerateDeck({
+        onOpen: selectDeck,
+        onRefreshList: loadDeckSummaries
     });
 });
 

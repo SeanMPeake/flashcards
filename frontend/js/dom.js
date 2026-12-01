@@ -44,6 +44,7 @@ export const deckListStatusEl = document.getElementById("deck-list-status");
 export const generateDeckRowEl = document.getElementById("generate-deck-row");
 export const generateTopicSelectEl = document.getElementById("generate-topic-select");
 export const generateDeckButtonEl = document.getElementById("generate-deck-button");
+export const generateDeckStatusEl = document.getElementById("generate-deck-status");
 
 export const deckTitleEl = document.getElementById("deck-title");
 export const cardPositionEl = document.getElementById("card-position");

@@ -1,5 +1,6 @@
 package com.flashcards.generation;
 
+import com.flashcards.service.NewCard;
 import com.flashcards.dto.response.DeckResponse;
 import com.flashcards.exception.DeckGenerationUnavailableException;
 import com.flashcards.model.TextLimits;
@@ -38,8 +39,9 @@ import java.util.concurrent.ThreadLocalRandom;
 //   each with a non-blank front and back within the shared 255-character limit, and no
 //   repeated questions. Anything else counts as a failed attempt.
 //
-// Any failure, including an unexpected error from the AI library, ends as one 503 with
-// one message, so no internal detail ever reaches the user; the reason is logged.
+// Any failure, including an unexpected error from the AI library or a failure saving
+// the deck, ends as one 503 with one message, so no internal detail ever reaches the
+// user; the reason is logged.
 //
 // Not built: a circuit breaker that stops calling the provider for a while after
 // repeated failures.
@@ -104,7 +106,7 @@ public class DeckGenerationService {
         if (!slots.tryAcquire()) {
             throw unavailable("the limit of " + maxConcurrent + " simultaneous generations was reached");
         }
-        List<GeneratedCard> cards;
+        List<NewCard> cards;
         try {
             cards = generateWithRetries(topic);
         } finally {
@@ -115,7 +117,14 @@ public class DeckGenerationService {
         // in its own short transaction. The AI call itself never runs inside a database
         // transaction: holding a database connection for seconds while waiting on the
         // provider could exhaust the connection pool under load.
-        return deckService.createDeckWithCards(userId, deckName(topic), description(topic), cards);
+        // A failure while saving (e.g. the database is unreachable) ends like every other
+        // failure: the same 503, with the cause logged, never a 500 or an internal message.
+        try {
+            return deckService.createDeckWithCards(userId, deckName(topic), description(topic), cards);
+        } catch (RuntimeException e) {
+            logger.error("A generated deck could not be saved", e);
+            throw new DeckGenerationUnavailableException("the generated deck could not be saved");
+        }
     }
 
     // Marked as generated, so it's clear in the deck list (and next to any hand-made deck
@@ -131,7 +140,7 @@ public class DeckGenerationService {
     // The budget is measured with System.nanoTime(), Java's clock for elapsed time, which
     // only moves forward. The wall clock (Instant.now()) can jump if the system corrects
     // its time, which would stretch or shrink the budget mid-generation.
-    private List<GeneratedCard> generateWithRetries(String topic) {
+    private List<NewCard> generateWithRetries(String topic) {
         long deadline = System.nanoTime() + budget.toNanos();
         for (int attempt = 0; ; attempt++) {
             Duration remaining = Duration.ofNanos(deadline - System.nanoTime());
@@ -161,7 +170,7 @@ public class DeckGenerationService {
 
     // Turns the model's JSON text into cards, or throws a retryable failure if it isn't
     // exactly what was asked for.
-    List<GeneratedCard> validate(String json) {
+    List<NewCard> validate(String json) {
         JsonNode cards;
         try {
             cards = jsonMapper.readTree(json).path("cards");
@@ -172,7 +181,7 @@ public class DeckGenerationService {
             throw invalid("expected " + CARD_COUNT + " cards, got " + (cards.isArray() ? cards.size() : "none"));
         }
 
-        List<GeneratedCard> result = new ArrayList<>();
+        List<NewCard> result = new ArrayList<>();
         Set<String> seenFronts = new HashSet<>();
         for (JsonNode card : cards) {
             String front = card.path("frontText").asString("").strip();
@@ -186,7 +195,7 @@ public class DeckGenerationService {
             // Repeated questions (ignoring case) are dropped; with exactly 15 required,
             // any repeat makes the attempt fail.
             if (seenFronts.add(front.toLowerCase(Locale.ROOT))) {
-                result.add(new GeneratedCard(front, back));
+                result.add(new NewCard(front, back));
             }
         }
         if (result.size() != CARD_COUNT) {
