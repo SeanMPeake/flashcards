@@ -14,6 +14,7 @@ import org.springframework.amqp.core.MessageProperties;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.TransactionSystemException;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -169,5 +170,26 @@ class StudyProgressListenerTest {
         assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(impossible)));
 
         then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), any(), anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    @DisplayName("An event missing its card counts is rejected, not stored as an empty batch")
+    void rejectsMissingCounts() {
+        assertThrows(AmqpRejectAndDontRequeueException.class,
+                () -> listener.onMessage(message(EVENT.replace("\"cardsReviewed\":5,", ""))));
+
+        then(repository).should(never()).insertIfNew(any(), anyLong(), anyLong(), any(), any(), anyInt(), anyInt(), any(), any());
+    }
+
+    @Test
+    @DisplayName("A transaction error a retry can't fix goes to the dead-letter queue instead of looping")
+    void deadLettersPermanentTransactionError() {
+        given(repository.insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any()))
+                .willThrow(new TransactionSystemException("commit failed"));
+
+        assertThrows(AmqpRejectAndDontRequeueException.class, () -> listener.onMessage(message(EVENT)));
+
+        then(repository).should(times(1))
+                .insertIfNew(anyString(), anyLong(), anyLong(), any(), anyString(), anyInt(), anyInt(), any(), any());
     }
 }

@@ -14,9 +14,11 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.RecoverableDataAccessException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionException;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
@@ -79,22 +81,54 @@ public class StudyProgressListener {
         storeWithRetry(event);
     }
 
-    // Reads the event, or rejects the message for good if it isn't a valid one.
+    // Checks the whole event against the contract, then reads it; rejects the message
+    // for good if it isn't a valid event.
     private StudyProgressSaved read(Message message) {
-        StudyProgressSaved event;
+        JsonNode json;
         try {
-            event = jsonMapper.readValue(message.getBody(), StudyProgressSaved.class);
+            json = jsonMapper.readTree(message.getBody());
+        } catch (JacksonException e) {
+            throw malformed("not readable as JSON: " + e.getOriginalMessage());
+        }
+        String problem = contractProblem(json);
+        if (problem != null) {
+            throw malformed(problem);
+        }
+        try {
+            return jsonMapper.treeToValue(json, StudyProgressSaved.class);
         } catch (JacksonException e) {
             throw malformed("not readable as a StudyProgressSaved event: " + e.getOriginalMessage());
         }
-        if (event.eventId() == null || event.eventId().isBlank()
-                || event.sessionId() == null || event.occurredAt() == null
-                || event.userId() <= 0 || event.deckId() <= 0
-                || event.cardsReviewed() < 0 || event.cardsFlagged() < 0
-                || event.cardsFlagged() > event.cardsReviewed()) {
-            throw malformed("missing or invalid fields");
-        }
-        return event;
+    }
+
+    // Every field the StudyProgressSaved contract requires, checked on the raw JSON:
+    // present and valid, so a missing count is rejected instead of being read as 0.
+    // deckName is optional (events from before it was added have none). The same check
+    // is in Analytics' listener, so both consumers accept and reject exactly the same
+    // events (at scale, a shared, language-neutral schema such as JSON Schema).
+    // Returns what's wrong, or null.
+    static String contractProblem(JsonNode event) {
+        if (!nonBlankString(event.path("eventId"))) return "eventId is missing or blank";
+        if (!positiveWholeNumber(event.path("userId"))) return "userId is missing or not a positive whole number";
+        if (!positiveWholeNumber(event.path("deckId"))) return "deckId is missing or not a positive whole number";
+        if (!nonBlankString(event.path("sessionId"))) return "sessionId is missing or blank";
+        if (!nonNegativeWholeNumber(event.path("cardsReviewed"))) return "cardsReviewed is missing or negative";
+        if (!nonNegativeWholeNumber(event.path("cardsFlagged"))) return "cardsFlagged is missing or negative";
+        if (event.path("cardsFlagged").asLong() > event.path("cardsReviewed").asLong()) return "more cards flagged than reviewed";
+        if (!nonBlankString(event.path("occurredAt"))) return "occurredAt is missing";
+        return null;
+    }
+
+    private static boolean nonBlankString(JsonNode node) {
+        return node.isString() && !node.asString().isBlank();
+    }
+
+    private static boolean positiveWholeNumber(JsonNode node) {
+        return node.isIntegralNumber() && node.asLong() > 0;
+    }
+
+    private static boolean nonNegativeWholeNumber(JsonNode node) {
+        return node.isIntegralNumber() && node.asLong() >= 0;
     }
 
     private AmqpRejectAndDontRequeueException malformed(String reason) {
@@ -132,9 +166,12 @@ public class StudyProgressListener {
     }
 
     // Errors that mean the database couldn't be reached, which a retry can fix. Any
-    // other database error means it refused this event, and would refuse it again.
+    // other database error means it refused this event, and would refuse it again. Of
+    // the transaction errors, only one means "no connection": a transaction that
+    // couldn't even start. Others (e.g. one already rolled back) fail the same way on
+    // every retry, so they go to the dead-letter queue instead of looping forever.
     private static boolean databaseUnreachable(RuntimeException e) {
-        return e instanceof TransactionException            // couldn't even start a transaction
+        return e instanceof CannotCreateTransactionException
                 || e instanceof DataAccessResourceFailureException
                 || e instanceof TransientDataAccessException
                 || e instanceof RecoverableDataAccessException;

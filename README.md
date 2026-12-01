@@ -38,7 +38,7 @@ docker compose up --build
 
 Open [http://localhost:8080](http://localhost:8080).
 
-This starts six containers: PostgreSQL, RabbitMQ, the deck service, the user service, the Review Insights service, and an nginx gateway. The gateway serves the frontend, forwards `/api/users/` requests to the user service, `/api/insights/` requests to the Review Insights service, and all other `/api/` requests to the deck service; it is the only port exposed to the network. It looks each service up per request, so if one service is down only its own requests fail and the rest of the site keeps working. The RabbitMQ management dashboard is at [http://localhost:15672](http://localhost:15672) (login `flashcards` / `flashcards`), reachable from this machine only. The database starts empty: `db/init.sql` creates each service's schema and login, and the deck service seeds sample decks on first run.
+This starts seven containers: PostgreSQL, RabbitMQ, the deck service, the user service, the Review Insights service, the Analytics service, and an nginx gateway. The gateway serves the frontend, forwards `/api/users/` requests to the user service, `/api/insights/` requests to the Review Insights service, and all other `/api/` requests to the deck service; it is the only port exposed to the network. It looks each service up per request, so if one service is down only its own requests fail and the rest of the site keeps working. The RabbitMQ management dashboard is at [http://localhost:15672](http://localhost:15672) (login `flashcards` / `flashcards`), reachable from this machine only. The database starts empty: `db/init.sql` creates each service's schema and login, and the deck service seeds sample decks on first run.
 
 **Optional, for the AI deck generator:** copy `.env.example` to `.env` (which git ignores) and set `GEMINI_API_KEY` to a key from Google AI Studio. Without it the app runs normally and only deck generation is unavailable.
 
@@ -79,7 +79,8 @@ flashcards/
 │   │       ├── main/java/    Controllers, services, models, messaging, generation
 │   │       └── test/         JUnit and MockMvc tests
 │   ├── user-service/         Spring Boot: accounts, signup, login
-│   └── review-insights-service/  Spring Boot: per-session study progress, from study events
+│   ├── review-insights-service/  Spring Boot: per-session study progress, from study events
+│   └── analytics-service/    Spring Boot: anonymous, system-wide usage totals, from study events
 ├── db/init.sql               Database setup: one schema and login per service
 ├── docker-compose.yml        Local environment: postgres, rabbitmq, services, gateway
 ├── .env.example              Template for the git-ignored .env (the Gemini API key)
@@ -105,6 +106,8 @@ The event is written to an outbox table in the same database transaction as the 
 Events are not stored for replay: a consumer receives events from the moment its queue first exists.
 
 The **Review Insights** service consumes these events from its own durable queue (`review-insights.study-progress`) and stores one row per batch in its own `insights` schema, skipping any event it has already stored. `GET /api/insights/sessions` returns the logged-in user's recent study sessions (each session's batches added up, with its flag rate). A message that can never be processed (malformed, or refused by the database) is moved at once to a dead-letter queue (`review-insights.study-progress.dlq`) rather than retried. A message that couldn't be stored because the database was unreachable is retried with growing waits for about a minute, then put back on the queue for another round, so a valid event is never lost to an outage.
+
+The **Analytics** service consumes the same events from its own queue (`analytics.study-progress`), independently of Review Insights, and uses them differently: it keeps only anonymous, system-wide totals per hour (cards reviewed, cards flagged, study saves), from which daily activity and peak hours are derived. It stores no user ids: it checks that each event is valid but reads only its counts and time, and to skip duplicates it keeps a keyed hash (HMAC, with a secret only Analytics holds) of each event id rather than the id itself, which begins with the user id. Without that secret its records can't be linked back to the users in other services' data. Recording an event and adding it to its hour happen in one transaction, so each event is counted exactly once. Failures are handled as in Review Insights, and both services accept and reject exactly the same events.
 
 ## How Deck Generation Works
 
