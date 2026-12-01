@@ -33,6 +33,7 @@
 		<module>deck-service</module>
 		<module>user-service</module>
 		<module>review-insights-service</module>
+		<module>analytics-service</module>
 	</modules>
 
 </project>

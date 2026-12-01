@@ -43,7 +43,7 @@ services:
       # reachable, so the deck service starts and serves requests without it.
 
   # Message broker. The deck service publishes study events to it; Review Insights
-  # (and later Analytics) each consume them from their own queue.
+  # and Analytics each consume them from their own queue.
   rabbitmq:
     image: rabbitmq:4.3.8-management   # -management includes the web dashboard
     # RabbitMQ keeps its data under its node name, which includes the hostname. A fixed
@@ -73,6 +73,26 @@ services:
       SPRING_DATASOURCE_USERNAME: insights_svc
       SPRING_DATASOURCE_PASSWORD: insights_svc
       JWT_SECRET: *jwt-secret
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: flashcards
+      SPRING_RABBITMQ_PASSWORD: flashcards
+    depends_on:
+      postgres:
+        condition: service_healthy
+      # No wait for RabbitMQ: the listener keeps trying to connect until the broker is
+      # up, and events wait in its durable queue while this service is down.
+
+  # Consumes the same study events from its own queue and keeps anonymous, system-wide
+  # hourly totals. It never handles logins, so it has no JWT secret.
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/flashcards?currentSchema=analytics
+      SPRING_DATASOURCE_USERNAME: analytics_svc
+      SPRING_DATASOURCE_PASSWORD: analytics_svc
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: flashcards
       SPRING_RABBITMQ_PASSWORD: flashcards
