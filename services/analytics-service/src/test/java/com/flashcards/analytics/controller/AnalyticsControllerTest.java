@@ -6,6 +6,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -43,6 +44,17 @@ class AnalyticsControllerTest {
                 .andExpect(jsonPath("$.allTime.flagRate").value(0.18))
                 .andExpect(jsonPath("$.lastSevenDaysByHour[0].hourStart").value("2026-12-01T15:00:00Z"))
                 .andExpect(jsonPath("$.lastSevenDaysByHour[0].cardsReviewed").value(5));
+    }
+
+    @Test
+    @DisplayName("A client mistake (asking for XML) gets its own 4xx status, not a 500")
+    void clientMistakeKeepsItsStatus() throws Exception {
+        // A real summary to send, so the request for a format we can't produce fails.
+        given(summaryService.summary()).willReturn(new UsageSummary(
+                new UsageSummary.Totals(0, 0, 0, 0.0), List.of()));
+
+        mockMvc.perform(get("/api/analytics/summary").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable());
     }
 
     @Test

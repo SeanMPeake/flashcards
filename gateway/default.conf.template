@@ -49,9 +49,13 @@ server {
         proxy_pass $insights_service;
     }
 
-    # Forward system-wide usage requests to the Analytics service
+    # Forward system-wide usage requests to the Analytics service. The browser attaches
+    # the login token to every request, and the token carries the user id; Analytics
+    # needs no login and keeps nothing about users, so the token is removed here and
+    # never reaches it.
     location /api/analytics/ {
         set $analytics_service http://${ANALYTICS_SERVICE_HOST};
+        proxy_set_header Authorization "";
         proxy_pass $analytics_service;
     }
 

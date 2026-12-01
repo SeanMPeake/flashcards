@@ -32,10 +32,20 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(HttpStatus.METHOD_NOT_ALLOWED.value(), "Method not allowed."));
     }
 
-    // Anything else, e.g. the database being unreachable during a read. The full
-    // exception is logged here; the client gets a generic message that reveals nothing.
+    // Anything else. Spring's own errors for a bad request (e.g. asking for XML, which
+    // gives 406) keep their proper 4xx status, in the same {status, message} shape, and
+    // aren't logged as server failures. Everything else, e.g. the database being
+    // unreachable during a read, is a 500: the full exception is logged here and the
+    // client gets a generic message that reveals nothing.
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex) {
+        if (ex instanceof org.springframework.web.ErrorResponse springError
+                && springError.getStatusCode().is4xxClientError()) {
+            HttpStatus status = HttpStatus.valueOf(springError.getStatusCode().value());
+            return ResponseEntity
+                    .status(status)
+                    .body(new ErrorResponse(status.value(), status.getReasonPhrase() + "."));
+        }
         logger.error("Unhandled exception", ex);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)

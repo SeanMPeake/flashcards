@@ -1,4 +1,5 @@
 import { fetchAnalyticsSummary } from "./api.js";
+import { FOLLOW_UP_MS } from "./insights.js";
 import {
     analyticsBusiestEl,
     analyticsContentEl,
@@ -10,7 +11,8 @@ import {
     analyticsTotalReviewedEl,
     analyticsWeekTotalEl,
     progressAnalyticsLineEl,
-    progressAnalyticsTextEl
+    progressAnalyticsTextEl,
+    progressViewEl
 } from "./dom.js";
 
 // The Analytics dashboard, and the one-line summary at the bottom of the Progress
@@ -19,8 +21,10 @@ import {
 //
 // The server sends hourly totals in UTC. They are grouped here into days and hours of
 // the day in the viewer's own time zone, so "busiest hour" means the viewer's local
-// hour. The 7 days are today plus the 6 days before it, in local time; at the edge of
-// the server's 168-hour window the earliest day can be slightly short.
+// hour. The 7 days are today plus the 6 days before it, in local time. The server sends
+// 168 hours, which covers those 7 local days except in a week when the clocks went back
+// (daylight saving time ends): that local week is 169 hours, so its earliest hour shows
+// no activity. Accepted as a one-hour-a-year gap.
 
 // Each dashboard load gets a number and only the latest is drawn, like the Progress
 // page, so a slow, older answer never replaces a newer one.
@@ -158,15 +162,34 @@ export async function loadAnalytics() {
 // The Progress page's one-line summary of everyone's activity. It loads on its own:
 // if Analytics can't be reached, the line just stays hidden and the user's own
 // sessions (from Review Insights) are unaffected.
-export async function loadAnalyticsLine() {
+//
+// Like the session table above it (see openProgress in insights.js), it waits for the
+// study save made on the way to the page, then checks once more after FOLLOW_UP_MS, so
+// a session studied just before opening Progress is counted in both and the two never
+// disagree. The quiet re-check updates the line in place and keeps it if it fails.
+export async function loadAnalyticsLine(lastSave = null) {
+    await refreshAnalyticsLine({ waitFor: lastSave });
+    setTimeout(() => {
+        if (!progressViewEl.classList.contains("hidden")) {
+            refreshAnalyticsLine({ quiet: true });
+        }
+    }, FOLLOW_UP_MS);
+}
+
+async function refreshAnalyticsLine({ waitFor = null, quiet = false } = {}) {
     const load = ++latestLineLoad;
-    progressAnalyticsLineEl.classList.add("hidden");
+    if (!quiet) {
+        progressAnalyticsLineEl.classList.add("hidden");
+    }
+    if (waitFor) {
+        await waitFor;
+    }
 
     let summary;
     try {
         summary = await fetchAnalyticsSummary();
     } catch {
-        return;
+        return;   // quiet: the line already shown stays; otherwise it stays hidden
     }
     if (load !== latestLineLoad) {
         return;
