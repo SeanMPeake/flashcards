@@ -23,7 +23,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 // Generates a starter deck for a topic with an AI model, and returns it as an unsaved
 // draft. All the rules that protect the rest of the deck service from a slow or
-// unreliable AI provider live here (Section 7 patterns, applied to Section 8's AI call):
+// unreliable AI provider live here, using standard failure-containment patterns:
 //
 // - Bulkhead: at most 3 generations run at once across the whole service. A 4th is
 //   turned away immediately rather than queued, so a slow provider can tie up at most
@@ -41,8 +41,8 @@ import java.util.concurrent.ThreadLocalRandom;
 // Any failure, including an unexpected error from the AI library, ends as one 503 with
 // one message, so no internal detail ever reaches the user; the reason is logged.
 //
-// Not built (report discussion): a circuit breaker that stops calling the provider for
-// a while after repeated failures.
+// Not built: a circuit breaker that stops calling the provider for a while after
+// repeated failures.
 @Service
 public class DeckGenerationService {
 
